@@ -1,1 +1,36 @@
-.idea
+# Python environments and bytecode
+/.venv/
+/venv/
+__pycache__/
+*.py[cod]
+
+# Tool caches and build output
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+/htmlcov/
+/build/
+/dist/
+*.egg-info/
+
+# Local IDE and OS files
+/.idea/
+.DS_Store
+Thumbs.db
+
+# Local configuration and credentials
+/application.properties
+/.env
+/.env.*
+!/.env.example
+/.aws/
+
+# Generated SQLite databases and sidecar files
+/databases/*.sqlite
+/databases/*.sqlite-*
+/databases/*.sqlite3
+/databases/*.sqlite3-*
+/databases/*.db
+/databases/*.db-*

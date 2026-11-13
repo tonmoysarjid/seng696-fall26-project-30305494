@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | University Timetabling</title>
+  <style>
+    :root {
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #19283b;
+      background: #edf2f5;
+    }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+    }
+    main {
+      box-sizing: border-box;
+      width: min(calc(100% - 2rem), 26rem);
+      margin-block: 2rem;
+      padding: clamp(1.5rem, 5vw, 2.5rem);
+      background: #fff;
+      border: 1px solid #cfd9e2;
+      border-top: 4px solid #13695c;
+      border-radius: 1rem;
+      box-shadow: 0 12px 32px #19283b12;
+    }
+    .app-name {
+      margin: 0;
+      color: #13695c;
+      font-size: .875rem;
+      font-weight: 700;
+    }
+    h1 { margin: .25rem 0 1.5rem; line-height: 1.15; }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    label { display: block; margin-bottom: .375rem; font-weight: 600; }
+    input, button {
+      box-sizing: border-box;
+      width: 100%;
+      border: 1px solid #bdcbd5;
+      border-radius: .5rem;
+      padding: .625rem .75rem;
+      font: inherit;
+    }
+    input { margin-bottom: 1rem; background: #f4f7f9; }
+    button { background: #e3ebe9; color: #425d58; font-weight: 700; }
+    #login-status { margin: 1rem 0 0; color: #526276; font-size: .875rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="app-name">University Timetabling</p>
+    <h1>Sign in</h1>
+    <form method="post" aria-describedby="login-status">
+      <fieldset disabled>
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">Sign in</button>
+      </fieldset>
+    </form>
+    <p id="login-status">Sign-in will be available when user accounts are configured.</p>
+  </main>
+</body>
+</html>

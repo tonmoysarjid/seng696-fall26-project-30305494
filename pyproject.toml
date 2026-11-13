@@ -1,0 +1,14 @@
+[project]
+name = "seng696-fall26-project-30305494"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Your Name", email = "your.email@ucalgary.ca" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "spade>=4.1.4",
+    "sqlalchemy[asyncio]>=2.1.9",
+]
+
