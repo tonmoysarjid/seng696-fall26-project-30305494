@@ -1,33 +1,22 @@
 import argparse
-import asyncio
 from pathlib import Path
 
 import spade
-from spade.agent import Agent
-from spade.behaviour import CyclicBehaviour
 
+from agents.web_agent import WebAgent
+from controller.routes import register_web_routes
 from services.auth import AuthService
-from services.browser_auth import register_browser_routes
 from services.database import DatabaseService
 
 PROJECT_DIR = Path(__file__).resolve().parent
 database = DatabaseService(PROJECT_DIR / "databases" / "data" / "timetabling.sqlite3")
 
 
-class WebAgent(Agent):
-    class DummyBehaviour(CyclicBehaviour):
-        async def run(self):
-            await asyncio.sleep(5)
-
-    async def setup(self):
-        self.add_behaviour(self.DummyBehaviour())
-
-
 async def main():
     agent = WebAgent("agent@localhost", "password")
     await agent.start()
 
-    register_browser_routes(agent.web, AuthService(database))
+    register_web_routes(agent.web, AuthService(database))
     agent.web.app.router.add_static("/assets", PROJECT_DIR / "assets")
     await agent.web.start(
         hostname="127.0.0.1",

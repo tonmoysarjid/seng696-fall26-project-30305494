@@ -5,13 +5,14 @@ from aiohttp import web
 from services.auth import AuthService, CREATABLE_ROLES, SESSION_SECONDS
 
 SESSION_COOKIE = "timetabling_session"
-LOGIN_TEMPLATE = "timetabling_login.html"
-USERS_TEMPLATE = "timetabling_users.html"
 
 
-def register_browser_routes(web_app, auth: AuthService) -> None:
+class AuthController:
+    def __init__(self, auth: AuthService):
+        self.auth = auth
+
     @web.middleware
-    async def protect_browser_routes(request, handler):
+    async def protect_browser_routes(self, request, handler):
         if request.method == "POST":
             expected_origin = f"{request.scheme}://{request.host}"
             if request.headers.get("Origin") != expected_origin:
@@ -21,7 +22,7 @@ def register_browser_routes(web_app, auth: AuthService) -> None:
         superadmin_route = spade_route or request.path == "/users"
         if request.path == "/dashboard" or superadmin_route:
             token = request.cookies.get(SESSION_COOKIE)
-            user = await asyncio.to_thread(auth.session_user, token) if token else None
+            user = await asyncio.to_thread(self.auth.session_user, token) if token else None
             if user is None:
                 return web.HTTPSeeOther("/login")
             if superadmin_route and user["role"] != "SUPERADMIN":
@@ -41,16 +42,16 @@ def register_browser_routes(web_app, auth: AuthService) -> None:
         response.headers["Cache-Control"] = "no-store"
         return response
 
-    async def login_page(request):
+    async def login_page(self, request):
         return {}
 
-    async def sign_in(request):
+    async def sign_in(self, request):
         form = await request.post()
         username = form.get("username")
         password = form.get("password")
         if isinstance(username, str) and isinstance(password, str):
             token = await asyncio.to_thread(
-                auth.sign_in, username.strip(), password, request.cookies.get(SESSION_COOKIE)
+                self.auth.sign_in, username.strip(), password, request.cookies.get(SESSION_COOKIE)
             )
             if token:
                 response = web.HTTPSeeOther("/dashboard")
@@ -66,13 +67,13 @@ def register_browser_routes(web_app, auth: AuthService) -> None:
                 return response
         return {"error": "The username or password is incorrect."}
 
-    async def dashboard(request):
+    async def dashboard(self, request):
         return {"user": request["signed_in_user"]}
 
-    async def users_page(request):
+    async def users_page(self, request):
         return {"roles": CREATABLE_ROLES, "created": request.query.get("created") == "1"}
 
-    async def create_user(request):
+    async def create_user(self, request):
         form = await request.post()
         username = form.get("username")
         password = form.get("password")
@@ -81,23 +82,15 @@ def register_browser_routes(web_app, auth: AuthService) -> None:
             return {"roles": CREATABLE_ROLES, "error": "Complete all fields."}
 
         username = username.strip()
-        error = await asyncio.to_thread(auth.create_user, username, password, role)
+        error = await asyncio.to_thread(self.auth.create_user, username, password, role)
         if error:
             return {"roles": CREATABLE_ROLES, "username": username, "role": role, "error": error}
         return web.HTTPSeeOther("/users?created=1")
 
-    async def sign_out(request):
+    async def sign_out(self, request):
         token = request.cookies.get(SESSION_COOKIE)
         if token:
-            await asyncio.to_thread(auth.sign_out, token)
+            await asyncio.to_thread(self.auth.sign_out, token)
         response = web.HTTPSeeOther("/login")
         response.del_cookie(SESSION_COOKIE, path="/")
         return response
-
-    web_app.app.middlewares.append(protect_browser_routes)
-    web_app.add_get("/login", login_page, LOGIN_TEMPLATE)
-    web_app.add_post("/login", sign_in, LOGIN_TEMPLATE)
-    web_app.add_get("/dashboard", dashboard, "timetabling_dashboard.html")
-    web_app.add_get("/users", users_page, USERS_TEMPLATE)
-    web_app.add_post("/users", create_user, USERS_TEMPLATE)
-    web_app.add_post("/logout", sign_out, None, raw=True)
