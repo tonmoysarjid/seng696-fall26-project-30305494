@@ -28,9 +28,10 @@ Thumbs.db
 /.aws/
 
 # Generated SQLite databases and sidecar files
-/databases/*.sqlite
-/databases/*.sqlite-*
-/databases/*.sqlite3
-/databases/*.sqlite3-*
-/databases/*.db
-/databases/*.db-*
+/databases/**/*.sqlite
+/databases/**/*.sqlite-*
+/databases/**/*.sqlite3
+/databases/**/*.sqlite3-*
+!/databases/data/timetabling.sqlite3
+/databases/**/*.db
+/databases/**/*.db-*

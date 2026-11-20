@@ -6,14 +6,12 @@ import spade
 from spade.agent import Agent
 from spade.behaviour import CyclicBehaviour
 
+from services.auth import AuthService
+from services.browser_auth import register_browser_routes
 from services.database import DatabaseService
 
 PROJECT_DIR = Path(__file__).resolve().parent
-database = DatabaseService(PROJECT_DIR / "databases" / "timetabling.sqlite3")
-
-
-async def login_page(request):
-    return {}
+database = DatabaseService(PROJECT_DIR / "databases" / "data" / "timetabling.sqlite3")
 
 
 class WebAgent(Agent):
@@ -29,7 +27,8 @@ async def main():
     agent = WebAgent("agent@localhost", "password")
     await agent.start()
 
-    agent.web.add_get("/login", login_page, "timetabling_login.html")
+    register_browser_routes(agent.web, AuthService(database))
+    agent.web.app.router.add_static("/assets", PROJECT_DIR / "assets")
     await agent.web.start(
         hostname="127.0.0.1",
         port=10000,

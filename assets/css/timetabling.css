@@ -1,0 +1,77 @@
+:root {
+  font: 1rem/1.5 system-ui, sans-serif;
+  color: #19283b;
+  background: #edf2f5;
+}
+
+body { margin: 0; }
+a { color: #13695c; }
+label { display: block; margin-bottom: .375rem; font-weight: 600; }
+
+input, select, button {
+  box-sizing: border-box;
+  border: 1px solid #bdcbd5;
+  border-radius: .5rem;
+  padding: .625rem .75rem;
+  font: inherit;
+}
+
+input, select {
+  width: 100%;
+  margin-bottom: 1rem;
+  background: #f4f7f9;
+}
+
+button {
+  color: #fff;
+  background: #13695c;
+  border-color: #13695c;
+  cursor: pointer;
+}
+
+.error, #login-status { color: #9d2929; }
+.success { color: #13695c; }
+
+.login-page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+}
+
+.login-page main {
+  box-sizing: border-box;
+  width: min(calc(100% - 2rem), 26rem);
+  margin-block: 2rem;
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  background: #fff;
+  border: 1px solid #cfd9e2;
+  border-top: 4px solid #13695c;
+  border-radius: 1rem;
+  box-shadow: 0 12px 32px #19283b12;
+}
+
+.app-name {
+  margin: 0;
+  color: #13695c;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.login-page h1 { margin: .25rem 0 1.5rem; line-height: 1.15; }
+.login-page button { width: 100%; font-weight: 700; }
+#login-status { margin: 0 0 1rem; font-size: .875rem; }
+
+.dashboard-page main { max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; }
+.dashboard-page h1 { margin-bottom: .5rem; }
+.dashboard-page form { margin-top: 1.5rem; }
+.dashboard-page button { padding-inline: 1rem; }
+
+.users-page main { max-width: 34rem; margin: 2rem auto; padding: 0 1.25rem; }
+.users-page h1 { margin: 1rem 0; }
+
+.users-page form {
+  padding: clamp(1rem, 5vw, 2rem);
+  border: 1px solid #cfd9e2;
+  border-radius: .75rem;
+  background: #fff;
+}

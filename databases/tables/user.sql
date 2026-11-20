@@ -3,14 +3,9 @@ CREATE TABLE users (
     email TEXT NOT NULL COLLATE NOCASE UNIQUE
         CHECK (email = trim(email) AND email <> ''),
     password_hash TEXT NOT NULL CHECK (password_hash <> ''),
-    role TEXT NOT NULL CHECK (role IN ('ADMINISTRATOR', 'LECTURER')),
-    lecturer_id TEXT UNIQUE REFERENCES lecturers (id),
+    role TEXT NOT NULL CHECK (role IN ('SUPERADMIN','ADMIN', 'LECTURER', 'STUDENT')),
     active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
-    created_at INTEGER NOT NULL DEFAULT (unixepoch()),
-    CHECK (
-        (role = 'ADMINISTRATOR' AND lecturer_id IS NULL)
-        OR (role = 'LECTURER' AND lecturer_id IS NOT NULL)
-    )
+    created_at INTEGER NOT NULL DEFAULT (unixepoch())
 ) STRICT;
 
 CREATE TABLE login_sessions (
