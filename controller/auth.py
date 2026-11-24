@@ -19,7 +19,7 @@ class AuthController:
                 raise web.HTTPForbidden()
 
         spade_route = request.path == "/spade" or request.path.startswith("/spade/")
-        superadmin_route = spade_route or request.path == "/users"
+        superadmin_route = spade_route or request.path in {"/users", "/agents", "/agents/"}
         if request.path == "/dashboard" or superadmin_route:
             token = request.cookies.get(SESSION_COOKIE)
             user = await asyncio.to_thread(self.auth.session_user, token) if token else None
@@ -27,6 +27,8 @@ class AuthController:
                 return web.HTTPSeeOther("/login")
             if superadmin_route and user["role"] != "SUPERADMIN":
                 raise web.HTTPForbidden()
+            if request.path in {"/spade", "/spade/"}:
+                return web.HTTPSeeOther("/agents")
             # SPADE includes management actions implemented as GET routes.
             spade_management_action = (
                 request.path == "/spade/stop/now/"
@@ -66,9 +68,6 @@ class AuthController:
                 )
                 return response
         return {"error": "The username or password is incorrect."}
-
-    async def dashboard(self, request):
-        return {"user": request["signed_in_user"]}
 
     async def users_page(self, request):
         return {"roles": CREATABLE_ROLES, "created": request.query.get("created") == "1"}

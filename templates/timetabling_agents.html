@@ -1,0 +1,23 @@
+{% extends "timetabling_base.html" %}
+
+{% block title %}Agents{% endblock %}
+{% block page_class %}dashboard-page{% endblock %}
+
+{% block content %}
+<a href="/dashboard">Back to dashboard</a>
+<h1>Agents</h1>
+<div class="dashboard-panel table-scroll">
+  <table aria-label="Timetabling agents">
+    <thead><tr><th scope="col">Agent</th><th scope="col">XMPP address</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+      {% for agent in agents %}
+      <tr>
+        <th scope="row">{{ agent.name }}</th>
+        <td><code>{{ agent.jid }}</code></td>
+        <td>{{ "Running" if agent.running else "Stopped" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

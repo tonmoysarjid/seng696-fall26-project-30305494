@@ -61,7 +61,7 @@ button {
 .login-page button { width: 100%; font-weight: 700; }
 #login-status { margin: 0 0 1rem; font-size: .875rem; }
 
-.dashboard-page main { max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; }
+.dashboard-page main { max-width: 68rem; margin: 3rem auto; padding: 0 1.25rem; }
 .dashboard-page h1 { margin-bottom: .5rem; }
 .dashboard-page form { margin-top: 1.5rem; }
 .dashboard-page button { padding-inline: 1rem; }
@@ -75,3 +75,35 @@ button {
   border-radius: .75rem;
   background: #fff;
 }
+
+.dashboard-header,
+.dashboard-header nav,
+.dashboard-actions {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.dashboard-header nav { align-items: center; }
+.dashboard-header form,
+.dashboard-panel form { margin: 0; }
+
+.dashboard-panel {
+  margin-top: 1.25rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  background: #fff;
+  border: 1px solid #cfd9e2;
+  border-radius: .75rem;
+}
+
+.dashboard-panel h2 { margin: 0 0 .75rem; font-size: 1.25rem; }
+.dashboard-panel select { width: auto; max-width: 100%; }
+.dashboard-panel .cohort-filter { margin-bottom: 1rem; }
+.dashboard-actions { justify-content: flex-start; }
+.table-scroll { overflow-x: auto; }
+.dashboard-panel table { width: 100%; border-collapse: collapse; text-align: left; }
+.dashboard-panel th,
+.dashboard-panel td { border-bottom: 1px solid #dce4eb; padding: .625rem; }
+.dashboard-panel th { color: #33485c; background: #f4f7f9; }

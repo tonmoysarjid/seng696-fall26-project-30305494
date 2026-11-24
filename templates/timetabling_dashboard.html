@@ -4,13 +4,131 @@
 {% block page_class %}dashboard-page{% endblock %}
 
 {% block content %}
-<h1>University Timetabling</h1>
-<p>Signed in as <strong>{{ user.email }}</strong> ({{ user.role }}).</p>
-{% if user.role == "SUPERADMIN" %}
-<p><a href="/users">Add a user</a></p>
-<p><a href="/spade">Open the SPADE agent dashboard</a></p>
+<header class="dashboard-header">
+  <div>
+    <h1>University Timetabling</h1>
+    <p>Signed in as <strong>{{ user.email }}</strong> ({{ user.role }}).</p>
+  </div>
+  <nav aria-label="Account">
+    {% if user.role == "SUPERADMIN" %}
+    <a href="/users">Add a user</a>
+    <a href="/agents">Agents</a>
+    {% endif %}
+    <form method="post" action="/logout">
+      <button type="submit">Sign out</button>
+    </form>
+  </nav>
+</header>
+
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+{% if manager %}
+<section class="dashboard-panel" aria-labelledby="scheduling-heading">
+  <h2 id="scheduling-heading">Scheduling</h2>
+  {% if session_count %}
+  <div class="dashboard-actions">
+    <form method="post" action="/dashboard">
+      <button type="submit" name="action" value="schedule">Run scheduling</button>
+    </form>
+    {% if rooms %}
+    <form method="post" action="/dashboard">
+      <label for="room">Report a room closure and repair its classes</label>
+      <select id="room" name="room_id" required>
+        <option value="">Choose a room</option>
+        {% for room in rooms %}<option value="{{ room.id }}">{{ room.name }}</option>{% endfor %}
+      </select>
+      <button type="submit" name="action" value="close_room">Close room and repair</button>
+    </form>
+    {% endif %}
+    {% if lecturers and slots %}
+    <form method="post" action="/dashboard">
+      <label for="lecturer">Report lecturer unavailability</label>
+      <select id="lecturer" name="lecturer_id" required>
+        <option value="">Choose a lecturer</option>
+        {% for lecturer in lecturers %}<option value="{{ lecturer.id }}">{{ lecturer.name }}</option>{% endfor %}
+      </select>
+      <label for="slot">Unavailable time slot</label>
+      <select id="slot" name="slot_id" required>
+        <option value="">Choose a slot</option>
+        {% for slot in slots %}<option value="{{ slot.id }}">{{ slot.id }}</option>{% endfor %}
+      </select>
+      <button type="submit" name="action" value="withdraw">Mark unavailable and repair</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p>Load five sample courses to try scheduling.</p>
+  <form method="post" action="/dashboard">
+    <button type="submit" name="action" value="seed">Load sample data</button>
+  </form>
+  {% endif %}
+</section>
 {% endif %}
-<form method="post" action="/logout">
-  <button type="submit">Sign out</button>
-</form>
+
+<section class="dashboard-panel" aria-labelledby="timetable-heading">
+  <h2 id="timetable-heading">Published timetable</h2>
+  {% if manager and publication %}<p>Publication {{ publication }}</p>{% endif %}
+  {% if cohorts %}
+  <form class="cohort-filter" method="get" action="/dashboard">
+    <label for="cohort">Cohort</label>
+    <select id="cohort" name="cohort">
+      <option value="">All cohorts</option>
+      {% for cohort in cohorts %}
+      <option value="{{ cohort.id }}"{% if cohort.id == cohort_id %} selected{% endif %}>{{ cohort.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Show timetable</button>
+  </form>
+  {% endif %}
+  {% if timetable %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Cohort</th><th>Lecturer</th><th>Room</th></tr></thead>
+      <tbody>
+        {% for row in timetable %}
+        <tr><td>{{ row.day }}</td><td>{{ row.time }}</td><td>{{ row.course }}</td><td>{{ row.cohort }}</td><td>{{ row.lecturer }}</td><td>{{ row.room }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>No published classes{% if cohort_id %} for this cohort{% endif %} yet.</p>
+  {% endif %}
+</section>
+
+{% if manager %}
+<section class="dashboard-panel" aria-labelledby="unresolved-heading">
+  <h2 id="unresolved-heading">Unresolved courses</h2>
+  {% if unresolved %}
+  <ul>
+    {% for item in unresolved %}
+    <li><strong>{{ item.course }}</strong> ({{ item.attempt_count }} proposals) — {{ item.reasons | join(", ") | replace("_", " ") | lower }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>No unresolved courses recorded.</p>
+  {% endif %}
+</section>
+
+<section class="dashboard-panel" aria-labelledby="trace-heading">
+  <h2 id="trace-heading">Recent agent activity</h2>
+  {% if trace %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>UTC</th><th>Agent</th><th>Course</th><th>Round</th><th>Event</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for entry in trace %}
+        <tr>
+          <td>{{ entry.timestamp[11:19] }}</td><td>{{ entry.actor }}</td><td>{{ entry.course or "—" }}</td>
+          <td>{{ entry.round or "—" }}</td><td>{{ entry.event }}</td><td>{{ entry.reason or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>Agent activity will appear after a scheduling run.</p>
+  {% endif %}
+</section>
+{% endif %}
 {% endblock %}

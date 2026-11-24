@@ -1,0 +1,230 @@
+import asyncio
+import json
+import sqlite3
+from uuid import uuid4
+
+from agents.messaging import MessageAgent
+
+COURSE = "course@localhost"
+RESOURCES = ("lecturer@localhost", "room@localhost")
+
+
+class CoordinatorAgent(MessageAgent):
+    display_name = "Timetable Coordinator"
+
+    def __init__(self, jid, password, database):
+        super().__init__(jid, password, database)
+        self.scheduling = asyncio.Lock()
+
+    async def handle(self, sender, message_id, action, data):
+        return {"error": "INVALID_ACTION"}
+
+    async def call(self, peer, action, data, **options):
+        try:
+            return await self.request(peer, action, data, **options)
+        except TimeoutError:
+            return {"error": "REPLY_TIMEOUT"}
+
+    async def schedule(self, close_room=None, withdraw=None):
+        async with self.scheduling:
+            await self.recover()
+            if close_room is not None:
+                response = await self.call(RESOURCES[1], "close", {"room_id": close_room})
+                if response.get("error"):
+                    return response["error"]
+            if withdraw is not None:
+                response = await self.call(RESOURCES[0], "withdraw", withdraw)
+                if response.get("error"):
+                    return response["error"]
+            with self.database.transaction() as db:
+                epoch = db.execute("INSERT INTO scheduling_epochs DEFAULT VALUES").lastrowid
+                affected = self.invalidate_disruptions(db, epoch)
+                sessions = db.execute(
+                    """SELECT s.id FROM sessions s WHERE NOT EXISTS (
+                           SELECT 1 FROM assignments a WHERE a.session_id = s.id
+                             AND a.state IN ('COMMITTED', 'PUBLISHED')
+                       )
+                       ORDER BY s.course_id"""
+                ).fetchall()
+
+            for transaction_id in affected:
+                await self.deliver_decision(transaction_id)
+            ranked = []
+            for session in sessions:
+                reply = await self.call(COURSE, "rank", {"session_id": session["id"]})
+                ranked.append((session["id"], reply))
+            ranked.sort(key=lambda entry: len(entry[1].get("candidates", [])))
+            for session_id, reply in ranked:
+                # Re-rank against holds committed for earlier sessions.
+                if reply.get("candidates"):
+                    reply = await self.call(COURSE, "rank", {"session_id": session_id})
+                await self.schedule_session(epoch, session_id, reply)
+            return None
+
+    async def schedule_session(self, epoch, session_id, reply):
+        reasons = []
+        attempts = 0
+        cohort_conflicts = set()
+        for candidate in reply.get("candidates", []):
+            if candidate["slot_id"] in cohort_conflicts:
+                continue
+            if attempts == 3:
+                break
+            attempts += 1
+            transaction_id = str(uuid4())
+            self.database.execute(
+                """INSERT INTO scheduling_transactions (id, session_id, epoch_id, round, candidate)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (transaction_id, session_id, epoch, attempts, json.dumps(candidate)),
+            )
+            payload = {"transaction_id": transaction_id}
+            proposed = await self.call(COURSE, "propose", payload, timeout=6)
+            offers = proposed.get("offers", [])
+            error = proposed.get("error")
+            if not error:
+                error = next((offer["error"] for offer in offers if "error" in offer), None)
+                if not error and (len(offers) != 2 or any(not offer.get("hold_id") for offer in offers)):
+                    error = "INCOMPLETE_OFFERS"
+            if not error:
+                error = self.reserve_group(transaction_id, session_id, candidate)
+            if not error:
+                prepared = await asyncio.gather(*(
+                    self.call(peer, "prepare", {**payload, "hold_id": offer["hold_id"]})
+                    for peer, offer in zip(RESOURCES, offers, strict=True)
+                ))
+                error = next((item["error"] for item in prepared if "error" in item), None)
+
+            self.record_decision(transaction_id, error)
+            await self.deliver_decision(transaction_id)
+            if not error:
+                return
+            reasons.append(error)
+            if error == "COHORT_BUSY":
+                cohort_conflicts.add(candidate["slot_id"])
+
+        if not reasons:
+            reasons.append(reply.get("error", "NO_FEASIBLE_CANDIDATE"))
+        with self.database.transaction() as db:
+            db.execute(
+                "INSERT INTO unresolved_requests (epoch_id, session_id, attempt_count, reasons) VALUES (?, ?, ?, ?)",
+                (epoch, session_id, attempts, json.dumps(reasons)),
+            )
+            db.execute("UPDATE sessions SET state = 'UNRESOLVED' WHERE id = ?", (session_id,))
+
+    def reserve_group(self, transaction_id, session_id, candidate):
+        try:
+            changed = self.database.execute(
+                """INSERT INTO group_reservations (transaction_id, cohort_id, slot_id, state)
+                   SELECT ?, c.cohort_id, ?, 'PREPARED' FROM sessions s JOIN courses c ON c.id = s.course_id
+                   WHERE s.id = ? AND c.cohort_id = ? AND c.lecturer_id = ?""",
+                (transaction_id, candidate["slot_id"], session_id, candidate["cohort_id"], candidate["lecturer_id"]),
+            )
+        except sqlite3.IntegrityError:
+            return "COHORT_BUSY"
+        return None if changed else "COURSE_CHANGED"
+
+    def record_decision(self, transaction_id, error):
+        decision_id = str(uuid4())
+        outcome = "ABORT" if error else "COMMIT"
+        with self.database.transaction() as db:
+            db.execute(
+                "INSERT INTO decisions (id, transaction_id, outcome, reason) VALUES (?, ?, ?, ?)",
+                (decision_id, transaction_id, outcome, error),
+            )
+            db.execute(
+                "UPDATE group_reservations SET state = ? WHERE transaction_id = ?",
+                ("RELEASED" if error else "COMMITTED", transaction_id),
+            )
+            if not error:
+                db.execute(
+                    """INSERT INTO assignments
+                         (id, transaction_id, session_id, epoch_id, lecturer_id, cohort_id, room_id, slot_id, decision_id)
+                       SELECT ?, id, session_id, epoch_id, json_extract(candidate, '$.lecturer_id'),
+                              json_extract(candidate, '$.cohort_id'), json_extract(candidate, '$.room_id'),
+                              json_extract(candidate, '$.slot_id'), ?
+                       FROM scheduling_transactions WHERE id = ?""",
+                    (str(uuid4()), decision_id, transaction_id),
+                )
+            self.audit(db, transaction_id, outcome, error)
+            self.enqueue(db, transaction_id, "decision")
+
+    @staticmethod
+    def enqueue(db, transaction_id, action):
+        body = json.dumps({"transaction_id": transaction_id, "action": action})
+        db.executemany(
+            "INSERT INTO outbox (message_id, destination, body) VALUES (?, ?, ?)",
+            [(str(uuid4()), peer, body) for peer in RESOURCES],
+        )
+
+    async def deliver_decision(self, transaction_id):
+        messages = self.database.query(
+            "SELECT * FROM outbox WHERE delivered = 0 AND json_extract(body, '$.transaction_id') = ?",
+            (transaction_id,),
+        )
+
+        async def deliver(message):
+            payload = json.loads(message["body"])
+            action = payload.pop("action", "decision")
+            response = await self.call(
+                message["destination"], action, payload, message_id=message["message_id"]
+            )
+            if response.get("ack"):
+                self.database.execute("UPDATE outbox SET delivered = 1 WHERE message_id = ?", (message["message_id"],))
+
+        await asyncio.gather(*(deliver(message) for message in messages))
+        with self.database.transaction() as db:
+            assignment = db.execute(
+                """SELECT a.* FROM assignments a WHERE a.transaction_id = ? AND a.state = 'COMMITTED'
+                   AND (SELECT count(*) FROM decision_receipts WHERE decision_id = a.decision_id) = 2""",
+                (transaction_id,),
+            ).fetchone()
+            if assignment:
+                version = db.execute(
+                    "INSERT INTO publications (epoch_id) VALUES (?)", (assignment["epoch_id"],)
+                ).lastrowid
+                db.execute(
+                    "UPDATE assignments SET state = 'PUBLISHED', publication_version = ? WHERE id = ?",
+                    (version, assignment["id"]),
+                )
+                db.execute("UPDATE sessions SET state = 'CONFIRMED' WHERE id = ?", (assignment["session_id"],))
+                self.audit(db, transaction_id, "PUBLISHED")
+
+    async def recover(self):
+        abandoned = self.database.query(
+            "SELECT id FROM scheduling_transactions t WHERE NOT EXISTS (SELECT 1 FROM decisions WHERE transaction_id = t.id)"
+        )
+        for row in abandoned:
+            self.record_decision(row["id"], "RECOVERY_ABORT")
+        pending = self.database.query(
+            """SELECT json_extract(body, '$.transaction_id') AS id FROM outbox WHERE delivered = 0
+               UNION SELECT transaction_id FROM assignments WHERE state = 'COMMITTED'"""
+        )
+        for row in pending:
+            await self.deliver_decision(row["id"])
+
+    def invalidate_disruptions(self, db, epoch):
+        affected = db.execute(
+            """SELECT a.*, CASE WHEN r.operational = 0 THEN 'ROOM_CLOSED'
+                                ELSE 'LECTURER_UNAVAILABLE' END AS reason
+               FROM assignments a JOIN rooms r ON r.id = a.room_id
+               LEFT JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
+               WHERE a.state IN ('COMMITTED', 'PUBLISHED')
+                 AND (r.operational = 0 OR coalesce(la.allowed, 0) = 0)"""
+        ).fetchall()
+        for assignment in affected:
+            transaction_id = assignment["transaction_id"]
+            db.execute("UPDATE assignments SET state = 'INVALIDATED' WHERE id = ?", (assignment["id"],))
+            db.execute("UPDATE sessions SET state = 'PENDING' WHERE id = ?", (assignment["session_id"],))
+            db.execute("UPDATE group_reservations SET state = 'RELEASED' WHERE transaction_id = ?", (transaction_id,))
+            self.enqueue(db, transaction_id, "cancel")
+            self.audit(db, transaction_id, "INVALIDATED", assignment["reason"])
+        if affected:
+            db.execute("INSERT INTO publications (epoch_id) VALUES (?)", (epoch,))
+        return [assignment["transaction_id"] for assignment in affected]
+
+    @staticmethod
+    def audit(db, transaction_id, event, reason=None):
+        db.execute(
+            "INSERT INTO audit_events (id, transaction_id, actor, event, reason) VALUES (?, ?, 'A4', ?, ?)",
+            (str(uuid4()), transaction_id, event, reason),
+        )
