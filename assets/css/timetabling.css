@@ -107,3 +107,53 @@ button {
 .dashboard-panel th,
 .dashboard-panel td { border-bottom: 1px solid #dce4eb; padding: .625rem; }
 .dashboard-panel th { color: #33485c; background: #f4f7f9; }
+
+.agent-header p, .agent-feed-header p { margin: 0; color: #4c6273; }
+.agent-header h1 { margin: .5rem 0; }
+
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.agent-card {
+  display: grid;
+  gap: .75rem;
+  align-content: start;
+  padding: .75rem;
+  color: #19283b;
+  background: #fff;
+  border: 1px solid #cfd9e2;
+  border-radius: .75rem;
+  text-align: left;
+}
+
+.agent-card:hover, .agent-card[aria-pressed="true"] { border-color: var(--agent-ink); }
+.agent-card[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--agent-ink); }
+.agent-card:focus-visible { outline: 2px solid var(--agent-ink); outline-offset: 3px; }
+
+.agent-card-copy { display: grid; gap: .25rem; }
+.agent-card-copy code { color: #4c6273; font-size: .8rem; overflow-wrap: anywhere; }
+.agent-status { font-size: .85rem; font-weight: 650; color: #4c6273; }
+.agent-status::before {
+  content: "";
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .35rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.is-running .agent-status { color: #17665a; }
+.agent-feed-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+.agent-feed-header h2 { margin-bottom: .25rem; }
+.agent-feed-controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.agent-feed-controls button { background: #fff; color: #13695c; }
+.agent-feed-controls button[aria-pressed="true"] { background: #e2f2ed; }
+.agent-events { list-style: none; margin: 1rem 0 0; padding: 0; }
+.agent-events li { display: flex; flex-wrap: wrap; gap: .25rem 1rem; padding: .625rem 0; border-top: 1px solid #dce4eb; }
+.agent-events time, .agent-events span { color: #4c6273; font-size: .875rem; }
+.agent-events time { min-width: 7rem; font-variant-numeric: tabular-nums; }
+.agent-events span { display: block; overflow-wrap: anywhere; }

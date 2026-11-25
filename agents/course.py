@@ -31,6 +31,7 @@ ORDER BY a.preference + coalesce(p.preference, 1) DESC,
 
 class CourseAgent(MessageAgent):
     display_name = "Course Agent"
+    participant = "A1"
 
     async def handle(self, sender, message_id, action, data):
         if sender != "coordinator@localhost":
@@ -39,8 +40,8 @@ class CourseAgent(MessageAgent):
             return {"candidates": [dict(row) for row in self.database.query(CANDIDATES_SQL, (data["session_id"],))]}
         if action == "propose":
             self.database.execute(
-                "INSERT INTO audit_events (id, transaction_id, actor, event) VALUES (?, ?, 'A1', 'PROPOSE')",
-                (str(uuid4()), data["transaction_id"]),
+                "INSERT INTO audit_events (id, transaction_id, actor, event) VALUES (?, ?, ?, 'PROPOSE')",
+                (str(uuid4()), data["transaction_id"], self.participant),
             )
 
             async def offer(peer):

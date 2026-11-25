@@ -11,6 +11,7 @@ RESOURCES = ("lecturer@localhost", "room@localhost")
 
 class CoordinatorAgent(MessageAgent):
     display_name = "Timetable Coordinator"
+    participant = "A4"
 
     def __init__(self, jid, password, database):
         super().__init__(jid, password, database)
@@ -222,9 +223,8 @@ class CoordinatorAgent(MessageAgent):
             db.execute("INSERT INTO publications (epoch_id) VALUES (?)", (epoch,))
         return [assignment["transaction_id"] for assignment in affected]
 
-    @staticmethod
-    def audit(db, transaction_id, event, reason=None):
+    def audit(self, db, transaction_id, event, reason=None):
         db.execute(
-            "INSERT INTO audit_events (id, transaction_id, actor, event, reason) VALUES (?, ?, 'A4', ?, ?)",
-            (str(uuid4()), transaction_id, event, reason),
+            "INSERT INTO audit_events (id, transaction_id, actor, event, reason) VALUES (?, ?, ?, ?, ?)",
+            (str(uuid4()), transaction_id, self.participant, event, reason),
         )

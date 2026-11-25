@@ -1,23 +1,54 @@
 {% extends "timetabling_base.html" %}
 
 {% block title %}Agents{% endblock %}
-{% block page_class %}dashboard-page{% endblock %}
+{% block page_class %}dashboard-page agents-page{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/assets/css/agent-portraits.css">
+{% endblock %}
 
 {% block content %}
-<a href="/dashboard">Back to dashboard</a>
-<h1>Agents</h1>
-<div class="dashboard-panel table-scroll">
-  <table aria-label="Timetabling agents">
-    <thead><tr><th scope="col">Agent</th><th scope="col">XMPP address</th><th scope="col">Status</th></tr></thead>
-    <tbody>
-      {% for agent in agents %}
-      <tr>
-        <th scope="row">{{ agent.name }}</th>
-        <td><code>{{ agent.jid }}</code></td>
-        <td>{{ "Running" if agent.running else "Stopped" }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+<header class="agent-header">
+  <a href="/dashboard">Back to dashboard</a>
+  <h1>Agents</h1>
+  <p>Choose an agent to see its scheduling activity.</p>
+</header>
+<div class="agent-grid">
+  {% for agent in agents %}
+  <button type="button" class="agent-card agent-{{ agent.id | lower }}{% if agent.running %} is-running{% endif %}" data-agent="{{ agent.id }}" aria-pressed="false">
+    <span class="agent-portrait" aria-hidden="true">
+      <span class="agent-robot"><span class="agent-face"><i></i><i></i></span></span>
+    </span>
+    <span class="agent-card-copy">
+      <strong>{{ agent.name }}</strong>
+      <code>{{ agent.jid }}</code>
+      <span class="agent-status">{{ "Running" if agent.running else "Stopped" }}</span>
+    </span>
+  </button>
+  {% endfor %}
 </div>
+
+<section class="dashboard-panel agent-feed" aria-labelledby="activity-title">
+  <div class="agent-feed-header">
+    <div>
+      <h2 id="activity-title">All agent activity</h2>
+      <p id="agent-feed-status" role="status">Live refresh is on.</p>
+    </div>
+    <div class="agent-feed-controls">
+      <button type="button" id="all-agents" aria-pressed="true">All agents</button>
+      <button type="button" id="pause-agents" aria-pressed="false">Pause updates</button>
+    </div>
+  </div>
+  <ol id="agent-events" class="agent-events">
+    {% for event in events %}
+    <li>
+      <time datetime="{{ event.timestamp }}">{{ event.timestamp[11:19] }} UTC</time>
+      <div><strong>{{ event.label }}</strong>
+        <span>{{ event.name }}{% if event.course %} · {{ event.course }}{% endif %}{% if event.reason %} · {{ event.reason | replace("_", " ") | lower }}{% endif %}</span>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  <p id="agent-empty"{% if events %} hidden{% endif %}>No scheduling activity yet. Run scheduling from the dashboard to see events here.</p>
+</section>
+<script src="/assets/js/agents.js" defer></script>
 {% endblock %}

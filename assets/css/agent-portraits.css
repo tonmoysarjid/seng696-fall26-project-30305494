@@ -1,0 +1,142 @@
+.agent-portrait {
+  display: grid;
+  place-items: center;
+  height: 7.25rem;
+  overflow: hidden;
+  border-radius: .5rem;
+  background: radial-gradient(circle at center, #fff8, transparent 70%), var(--agent-tint);
+}
+
+.agent-robot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 3.2rem;
+  margin-top: .65rem;
+  border: .2rem solid var(--agent-ink);
+  border-radius: 1rem 1rem .8rem .8rem;
+  background: #fff;
+  box-shadow: .25rem .35rem 0 var(--agent-tint), 0 .6rem 1rem #19283b25;
+}
+
+.agent-robot::before {
+  content: "";
+  position: absolute;
+  top: -.95rem;
+  width: .2rem;
+  height: .8rem;
+  background: var(--agent-ink);
+}
+
+.agent-robot::after {
+  content: "";
+  position: absolute;
+  top: -1.15rem;
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: var(--agent-ink);
+}
+
+.agent-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  width: 77%;
+  height: 56%;
+  border-radius: .6rem;
+  background: var(--agent-ink);
+}
+
+.agent-face i { width: .48rem; height: .58rem; border-radius: 50%; background: #fff; }
+.is-running .agent-robot { animation: agent-float 3.2s ease-in-out infinite; }
+.is-running.agent-a2 .agent-robot { animation-delay: -.65s; }
+.is-running.agent-a3 .agent-robot { animation-delay: -1.3s; }
+.is-running.agent-a4 .agent-robot { animation-delay: -1.95s; }
+.is-running .agent-face i { animation: agent-blink 4.5s ease-in-out infinite; }
+.agent-card:not(.is-running) .agent-portrait { filter: grayscale(1); }
+
+@keyframes agent-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-.5rem); }
+}
+
+@keyframes agent-blink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-running .agent-robot, .is-running .agent-face i { animation: none; }
+}
+
+/* Course Agent. A blue reading visor and two-page crest. */
+.agent-a1 { --agent-ink: #245783; --agent-tint: #d7eaff; }
+.agent-a1 .agent-portrait { background: radial-gradient(circle, #edf6ff 20%, var(--agent-tint) 75%); }
+.agent-a1 .agent-robot { width: 5rem; background: #a9d0ff; border-radius: .85rem .85rem 1.4rem 1.4rem; }
+.agent-a1 .agent-robot::before,
+.agent-a1 .agent-robot::after {
+  top: -.65rem;
+  width: .75rem;
+  height: .55rem;
+  border-radius: .15rem .15rem 0 0;
+  background: var(--agent-ink);
+}
+.agent-a1 .agent-robot::before { right: 51%; transform: skewY(14deg); }
+.agent-a1 .agent-robot::after { left: 51%; transform: skewY(-14deg); }
+
+/* Lecturer Agent. A sea-green headset around an oval face. */
+.agent-a2 { --agent-ink: #17665a; --agent-tint: #d4f0e7; }
+.agent-a2 .agent-portrait { background: radial-gradient(ellipse, #f0fcf8 20%, var(--agent-tint) 75%); }
+.agent-a2 .agent-robot { width: 4.25rem; height: 3.45rem; background: #92d6c2; border-radius: 50%; }
+.agent-a2 .agent-robot::before {
+  top: .95rem;
+  left: -.43rem;
+  width: .45rem;
+  height: 1.15rem;
+  border-radius: .35rem;
+  box-shadow: 4.25rem 0 0 var(--agent-ink);
+}
+.agent-a2 .agent-robot::after {
+  top: 2.2rem;
+  right: .1rem;
+  width: 1rem;
+  height: .22rem;
+  border-radius: 1rem;
+  transform: rotate(-14deg);
+}
+.agent-a2 .agent-face { width: 68%; border-radius: 2rem; }
+
+/* Room Agent. A copper housing with raised corner studs. */
+.agent-a3 { --agent-ink: #85491d; --agent-tint: #f9e6d1; }
+.agent-a3 .agent-portrait {
+  background: repeating-linear-gradient(135deg, #fff3e6 0 .7rem, var(--agent-tint) .7rem 1.4rem);
+}
+.agent-a3 .agent-robot { width: 4rem; height: 3.4rem; background: #efb082; border-radius: .35rem; }
+.agent-a3 .agent-robot::before,
+.agent-a3 .agent-robot::after {
+  top: -.55rem;
+  width: .55rem;
+  height: .45rem;
+  border-radius: .12rem .12rem 0 0;
+}
+.agent-a3 .agent-robot::before { left: .45rem; }
+.agent-a3 .agent-robot::after { right: .45rem; }
+.agent-a3 .agent-face { border-radius: .2rem; }
+.agent-a3 .agent-face i { border-radius: .12rem; }
+
+/* Timetable Coordinator. A violet dome with a gold beacon. */
+.agent-a4 { --agent-ink: #5d408e; --agent-tint: #ece0fa; }
+.agent-a4 .agent-portrait { background: radial-gradient(circle, #fff3ff 15%, var(--agent-tint) 75%); }
+.agent-a4 .agent-robot { width: 4.65rem; height: 3.6rem; background: #bea4ec; border-radius: 55% 55% .85rem .85rem; }
+.agent-a4 .agent-robot::after {
+  width: .65rem;
+  height: .65rem;
+  background: #f8ce6d;
+  border: .12rem solid var(--agent-ink);
+  border-radius: .15rem;
+  transform: rotate(45deg);
+}
+.agent-a4 .agent-face { border-radius: 45% 45% .5rem .5rem; }

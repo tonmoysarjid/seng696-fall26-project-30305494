@@ -1,6 +1,13 @@
 import json
 
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
+ACTIVITY_SQL = """
+SELECT e.rowid AS sequence, e.actor, e.event, e.reason, e.timestamp, c.name AS course, t.round
+FROM audit_events e LEFT JOIN scheduling_transactions t ON t.id = e.transaction_id
+LEFT JOIN sessions s ON s.id = t.session_id LEFT JOIN courses c ON c.id = s.course_id
+WHERE (? IS NULL OR e.actor = ?)
+ORDER BY e.rowid DESC LIMIT 20
+"""
 
 
 class TimetableService:
@@ -97,14 +104,12 @@ class TimetableService:
                     lecturers=db.execute("SELECT id, name FROM lecturers ORDER BY name").fetchall(),
                     slots=db.execute("SELECT id FROM slots ORDER BY weekday, start_minute").fetchall(),
                     unresolved=[{**dict(row), "reasons": json.loads(row["reasons"])} for row in unresolved],
-                    trace=db.execute(
-                        """SELECT e.actor, e.event, e.reason, e.timestamp, c.name AS course, t.round
-                           FROM audit_events e LEFT JOIN scheduling_transactions t ON t.id = e.transaction_id
-                           LEFT JOIN sessions s ON s.id = t.session_id LEFT JOIN courses c ON c.id = s.course_id
-                           ORDER BY e.rowid DESC LIMIT 20"""
-                    ).fetchall(),
+                    trace=db.execute(ACTIVITY_SQL, (None, None)).fetchall(),
                 )
             return context
+
+    def agent_activity(self, agent=None):
+        return [dict(row) for row in self.database.query(ACTIVITY_SQL, (agent, agent))]
 
     @staticmethod
     def format_time(minutes):

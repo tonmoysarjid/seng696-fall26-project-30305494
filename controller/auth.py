@@ -19,7 +19,7 @@ class AuthController:
                 raise web.HTTPForbidden()
 
         spade_route = request.path == "/spade" or request.path.startswith("/spade/")
-        superadmin_route = spade_route or request.path in {"/users", "/agents", "/agents/"}
+        superadmin_route = spade_route or request.path in {"/users", "/agents", "/agents/", "/agents/activity"}
         if request.path == "/dashboard" or superadmin_route:
             token = request.cookies.get(SESSION_COOKIE)
             user = await asyncio.to_thread(self.auth.session_user, token) if token else None
