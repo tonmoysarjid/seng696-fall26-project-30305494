@@ -2,9 +2,14 @@
 
 {% block title %}Sign in{% endblock %}
 {% block page_class %}login-page{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/assets/css/agent-portraits.css">
+{% endblock %}
 
 {% block content %}
 <p class="app-name">University Timetabling</p>
+<p class="login-agent-intro">Four agents work together to schedule classes.</p>
+{% include "agent_team.html" %}
 <h1>Sign in</h1>
 {% if error %}
 <p id="login-status" role="alert">{{ error }}</p>

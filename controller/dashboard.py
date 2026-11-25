@@ -4,9 +4,10 @@ MANAGERS = {"ADMIN", "SUPERADMIN"}
 
 
 class DashboardController:
-    def __init__(self, timetable, coordinator):
+    def __init__(self, timetable, coordinator, agent_names):
         self.timetable = timetable
         self.coordinator = coordinator
+        self.agent_names = agent_names
 
     async def page(self, request):
         return self.context(request)
@@ -33,10 +34,11 @@ class DashboardController:
             return self.context(request, error="Choose a scheduling action.")
         if error:
             return self.context(request, error=error.replace("_", " ").capitalize() if error.isupper() else error)
-        return web.HTTPSeeOther("/dashboard")
+        panel = "scheduling" if action == "seed" else "timetable"
+        return web.HTTPSeeOther(f"/dashboard#{panel}")
 
     def context(self, request, error=None):
         user = request["signed_in_user"]
         manager = user["role"] in MANAGERS
         context = self.timetable.dashboard(request.query.get("cohort", ""), manager)
-        return {**context, "user": user, "manager": manager, "error": error}
+        return {**context, "user": user, "manager": manager, "error": error, "agent_names": self.agent_names}

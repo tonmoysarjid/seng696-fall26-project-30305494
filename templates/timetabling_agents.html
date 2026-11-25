@@ -15,9 +15,7 @@
 <div class="agent-grid">
   {% for agent in agents %}
   <button type="button" class="agent-card agent-{{ agent.id | lower }}{% if agent.running %} is-running{% endif %}" data-agent="{{ agent.id }}" aria-pressed="false">
-    <span class="agent-portrait" aria-hidden="true">
-      <span class="agent-robot"><span class="agent-face"><i></i><i></i></span></span>
-    </span>
+    {% include "agent_portrait.html" %}
     <span class="agent-card-copy">
       <strong>{{ agent.name }}</strong>
       <code>{{ agent.jid }}</code>

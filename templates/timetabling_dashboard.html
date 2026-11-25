@@ -1,29 +1,74 @@
 {% extends "timetabling_base.html" %}
 
 {% block title %}Dashboard{% endblock %}
-{% block page_class %}dashboard-page{% endblock %}
+{% block page_class %}dashboard-page workspace-page{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/assets/css/agent-portraits.css">
+<link rel="stylesheet" href="/assets/css/dashboard.css">
+{% endblock %}
 
 {% block content %}
-<header class="dashboard-header">
-  <div>
-    <h1>University Timetabling</h1>
-    <p>Signed in as <strong>{{ user.email }}</strong> ({{ user.role }}).</p>
-  </div>
-  <nav aria-label="Account">
-    {% if user.role == "SUPERADMIN" %}
-    <a href="/users">Add a user</a>
-    <a href="/agents">Agents</a>
+<a class="workspace-skip" href="#overview">Skip to dashboard</a>
+<aside class="workspace-sidebar" aria-label="Timetabling workspace">
+  <a class="workspace-brand" href="/dashboard">University Timetabling</a>
+  <nav class="workspace-nav" aria-label="Dashboard">
+    <a href="#overview" data-panel-link>Overview</a>
+    <a href="#timetable" data-panel-link>Published timetable</a>
+    {% if manager %}
+    <a href="#scheduling" data-panel-link>Scheduling</a>
+    <a href="#unresolved" data-panel-link>Unresolved courses</a>
+    <a href="#activity" data-panel-link>Agent activity</a>
     {% endif %}
-    <form method="post" action="/logout">
-      <button type="submit">Sign out</button>
-    </form>
+    {% if user.role == "SUPERADMIN" %}
+    <a href="/agents">Live agent monitor</a>
+    <a href="/users">Add a user</a>
+    {% endif %}
   </nav>
+</aside>
+
+<div class="workspace-column">
+  <header class="workspace-topbar" aria-label="Dashboard toolbar">
+    <div class="workspace-location">
+      <a href="/dashboard">Dashboard</a>
+      <strong id="workspace-panel-name">Overview</strong>
+    </div>
+    <div class="workspace-account">
+      <div class="workspace-identity">
+        <span class="workspace-avatar" aria-hidden="true">{{ user.email[:1] | upper }}</span>
+        <div>
+          <strong>{{ user.email }}</strong>
+          <span class="workspace-role">{{ "Superadmin" if user.role == "SUPERADMIN" else user.role | title }}</span>
+        </div>
+      </div>
+      <form method="post" action="/logout">
+        <button type="submit">Sign out</button>
+      </form>
+    </div>
+  </header>
+<div class="workspace-content" data-default-panel="{{ 'scheduling' if error and manager else 'timetable' if cohort_id else 'overview' }}">
+{% if error %}<p class="error workspace-error" role="alert">{{ error }}</p>{% endif %}
+<section id="overview" data-dashboard-panel tabindex="-1" aria-labelledby="overview-heading">
+<header class="workspace-heading">
+  <h1 id="overview-heading">Dashboard</h1>
+  <p>{% if manager %}Manage scheduling and review the published timetable.{% else %}Browse published classes by cohort.{% endif %}</p>
 </header>
 
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<dl class="workspace-metrics" aria-label="Timetable summary">
+  <div><dt>{{ "Classes in selected cohort" if cohort_id else "Published classes" }}</dt><dd>{{ timetable | length }}</dd></div>
+  <div><dt>Cohorts</dt><dd>{{ cohorts | length }}</dd></div>
+  {% if manager %}
+  <div><dt>Unresolved courses</dt><dd>{{ unresolved | length }}</dd></div>
+  <div><dt>Latest publication</dt><dd>{{ publication or "—" }}</dd></div>
+  {% endif %}
+</dl>
+<section class="dashboard-panel dashboard-agent-team" aria-labelledby="agent-team-heading">
+  <h2 id="agent-team-heading">Your scheduling agents</h2>
+  {% include "agent_team.html" %}
+</section>
+</section>
 
 {% if manager %}
-<section class="dashboard-panel" aria-labelledby="scheduling-heading">
+<section id="scheduling" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="scheduling-heading">
   <h2 id="scheduling-heading">Scheduling</h2>
   {% if session_count %}
   <div class="dashboard-actions">
@@ -65,11 +110,11 @@
 </section>
 {% endif %}
 
-<section class="dashboard-panel" aria-labelledby="timetable-heading">
+<section id="timetable" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="timetable-heading">
   <h2 id="timetable-heading">Published timetable</h2>
   {% if manager and publication %}<p>Publication {{ publication }}</p>{% endif %}
   {% if cohorts %}
-  <form class="cohort-filter" method="get" action="/dashboard">
+  <form class="cohort-filter" method="get" action="/dashboard#timetable">
     <label for="cohort">Cohort</label>
     <select id="cohort" name="cohort">
       <option value="">All cohorts</option>
@@ -97,7 +142,7 @@
 </section>
 
 {% if manager %}
-<section class="dashboard-panel" aria-labelledby="unresolved-heading">
+<section id="unresolved" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="unresolved-heading">
   <h2 id="unresolved-heading">Unresolved courses</h2>
   {% if unresolved %}
   <ul>
@@ -110,7 +155,7 @@
   {% endif %}
 </section>
 
-<section class="dashboard-panel" aria-labelledby="trace-heading">
+<section id="activity" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="trace-heading">
   <h2 id="trace-heading">Recent agent activity</h2>
   {% if trace %}
   <div class="table-scroll">
@@ -119,7 +164,18 @@
       <tbody>
         {% for entry in trace %}
         <tr>
-          <td>{{ entry.timestamp[11:19] }}</td><td>{{ entry.actor }}</td><td>{{ entry.course or "—" }}</td>
+          <td>{{ entry.timestamp[11:19] }}</td>
+          <td>
+            {% if entry.actor in agent_names %}
+            <span class="trace-agent agent-{{ entry.actor | lower }}">
+              {% include "agent_portrait.html" %}
+              <span>{{ agent_names[entry.actor] }}</span>
+            </span>
+            {% else %}
+            {{ entry.actor }}
+            {% endif %}
+          </td>
+          <td>{{ entry.course or "—" }}</td>
           <td>{{ entry.round or "—" }}</td><td>{{ entry.event }}</td><td>{{ entry.reason or "—" }}</td>
         </tr>
         {% endfor %}
@@ -131,4 +187,7 @@
   {% endif %}
 </section>
 {% endif %}
+</div>
+</div>
+<script src="/assets/js/dashboard.js" defer></script>
 {% endblock %}

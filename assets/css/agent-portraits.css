@@ -51,11 +51,11 @@
 }
 
 .agent-face i { width: .48rem; height: .58rem; border-radius: 50%; background: #fff; }
-.is-running .agent-robot { animation: agent-float 3.2s ease-in-out infinite; }
-.is-running.agent-a2 .agent-robot { animation-delay: -.65s; }
-.is-running.agent-a3 .agent-robot { animation-delay: -1.3s; }
-.is-running.agent-a4 .agent-robot { animation-delay: -1.95s; }
-.is-running .agent-face i { animation: agent-blink 4.5s ease-in-out infinite; }
+:is(.is-running, .agent-preview) .agent-robot { animation: agent-float 3.2s ease-in-out infinite; }
+:is(.is-running, .agent-preview).agent-a2 .agent-robot { animation-delay: -.65s; }
+:is(.is-running, .agent-preview).agent-a3 .agent-robot { animation-delay: -1.3s; }
+:is(.is-running, .agent-preview).agent-a4 .agent-robot { animation-delay: -1.95s; }
+:is(.is-running, .agent-preview) .agent-face i { animation: agent-blink 4.5s ease-in-out infinite; }
 .agent-card:not(.is-running) .agent-portrait { filter: grayscale(1); }
 
 @keyframes agent-float {
@@ -69,7 +69,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .is-running .agent-robot, .is-running .agent-face i { animation: none; }
+  :is(.is-running, .agent-preview) .agent-robot, :is(.is-running, .agent-preview) .agent-face i { animation: none; }
 }
 
 /* Course Agent. A blue reading visor and two-page crest. */
@@ -140,3 +140,38 @@
   transform: rotate(45deg);
 }
 .agent-a4 .agent-face { border-radius: 45% 45% .5rem .5rem; }
+
+.login-agent-intro { margin: .35rem 0 0; color: #4c6273; font-size: .9rem; }
+
+.agent-team {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.65rem, 1fr));
+  gap: .45rem;
+  list-style: none;
+  margin: .85rem 0 1.35rem;
+  padding: 0;
+}
+
+.agent-team li { min-width: 0; text-align: center; }
+.agent-team .agent-portrait { height: 3.75rem; }
+.agent-team .agent-robot { scale: .56; }
+.agent-team li > span:last-child {
+  display: block;
+  margin-top: .25rem;
+  color: var(--agent-ink);
+  font-size: .6875rem;
+  font-weight: 650;
+}
+
+.dashboard-agent-team .agent-team { max-width: 34rem; gap: .75rem; margin-bottom: 0; }
+.dashboard-agent-team .agent-portrait { height: 5rem; }
+.dashboard-agent-team .agent-robot { scale: .78; }
+.dashboard-agent-team .agent-team li > span:last-child { font-size: .8rem; }
+
+.trace-agent { display: inline-flex; align-items: center; gap: .5rem; }
+.trace-agent .agent-portrait {
+  flex: 0 0 2rem;
+  height: 2rem;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.trace-agent .agent-robot { scale: .3; margin-top: .2rem; }

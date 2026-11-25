@@ -1,0 +1,8 @@
+<ul class="agent-team" aria-label="Timetabling agents">
+  {% for name in ("Course", "Lecturer", "Room", "Coordinator") %}
+  <li class="agent-preview agent-a{{ loop.index }}">
+    {% include "agent_portrait.html" %}
+    <span>{{ name }}</span>
+  </li>
+  {% endfor %}
+</ul>
