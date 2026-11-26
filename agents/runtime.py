@@ -1,3 +1,4 @@
+import os
 import secrets
 
 import spade
@@ -12,8 +13,9 @@ from services.timetable import TimetableService
 
 
 async def run_timetabling(database, project_dir):
+    xmpp_password = os.getenv("TIMETABLING_XMPP_PASSWORD")
     agents = [
-        agent_type(f"{name}@localhost", secrets.token_urlsafe(), database)
+        agent_type(f"{name}@localhost", xmpp_password or secrets.token_urlsafe(), database)
         for name, agent_type in (
             ("course", CourseAgent),
             ("lecturer", LecturerAgent),

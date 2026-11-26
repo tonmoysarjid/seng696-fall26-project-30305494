@@ -1,4 +1,5 @@
 import argparse
+import os
 from pathlib import Path
 
 import spade
@@ -7,7 +8,9 @@ from agents.runtime import run_timetabling
 from services.database import DatabaseService
 
 PROJECT_DIR = Path(__file__).resolve().parent
-database = DatabaseService(PROJECT_DIR / "databases" / "data" / "timetabling.sqlite3")
+database = DatabaseService(
+    PROJECT_DIR / os.getenv("TIMETABLING_DB_PATH", "databases/data/timetabling.sqlite3")
+)
 
 
 if __name__ == "__main__":
