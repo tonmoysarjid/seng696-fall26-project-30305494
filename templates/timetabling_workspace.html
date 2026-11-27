@@ -1,0 +1,55 @@
+{% extends "timetabling_base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_class %}dashboard-page workspace-page{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/assets/css/agent-portraits.css">
+<link rel="stylesheet" href="/assets/css/dashboard.css">
+{% endblock %}
+
+{% block content %}
+{% set workspace_user = user if user is defined else request["signed_in_user"] %}
+{% set workspace_manager = workspace_user.role in ("ADMIN", "SUPERADMIN") %}
+<a class="workspace-skip" href="{{ '#agent-monitor' if workspace_page == 'agents' else '#overview' }}">Skip to content</a>
+<aside class="workspace-sidebar" aria-label="Timetabling workspace">
+  <a class="workspace-brand" href="/dashboard">University Timetabling</a>
+  <nav class="workspace-nav" aria-label="Dashboard">
+    <a href="{{ '/dashboard' if workspace_page else '' }}#overview"{% if not workspace_page %} data-panel-link{% endif %}>Overview</a>
+    <a href="{{ '/dashboard' if workspace_page else '' }}#timetable"{% if not workspace_page %} data-panel-link{% endif %}>Published timetable</a>
+    {% if workspace_manager %}
+    <a href="{{ '/dashboard' if workspace_page else '' }}#scheduling"{% if not workspace_page %} data-panel-link{% endif %}>Scheduling</a>
+    <a href="{{ '/dashboard' if workspace_page else '' }}#unresolved"{% if not workspace_page %} data-panel-link{% endif %}>Unresolved courses</a>
+    <a href="{{ '/dashboard' if workspace_page else '' }}#activity"{% if not workspace_page %} data-panel-link{% endif %}>Agent activity</a>
+    {% endif %}
+    {% if workspace_user.role == "SUPERADMIN" %}
+    <a href="/agents"{% if workspace_page == "agents" %} aria-current="page"{% endif %}>Live agent monitor</a>
+    <a href="/users">Add a user</a>
+    {% endif %}
+  </nav>
+</aside>
+
+<div class="workspace-column">
+  <header class="workspace-topbar" aria-label="Dashboard toolbar">
+    <div class="workspace-location">
+      <a href="/dashboard">Dashboard</a>
+      <strong id="workspace-panel-name">{{ "Live agent monitor" if workspace_page == "agents" else "Overview" }}</strong>
+    </div>
+    <div class="workspace-account">
+      <div class="workspace-identity">
+        <span class="workspace-avatar" aria-hidden="true">{{ workspace_user.email[:1] | upper }}</span>
+        <div>
+          <strong>{{ workspace_user.email }}</strong>
+          <span class="workspace-role">{{ "Superadmin" if workspace_user.role == "SUPERADMIN" else workspace_user.role | title }}</span>
+        </div>
+      </div>
+      <form method="post" action="/logout">
+        <button type="submit">Sign out</button>
+      </form>
+    </div>
+  </header>
+  <div class="workspace-content"{% if not workspace_page %} data-default-panel="{{ 'scheduling' if error and workspace_manager else 'timetable' if cohort_id else 'overview' }}"{% endif %}>
+    {% block workspace_content %}{% endblock %}
+  </div>
+</div>
+{% block workspace_scripts %}{% endblock %}
+{% endblock %}

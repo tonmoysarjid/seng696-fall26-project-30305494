@@ -4,13 +4,17 @@ MANAGERS = {"ADMIN", "SUPERADMIN"}
 
 
 class DashboardController:
-    def __init__(self, timetable, coordinator, agent_names):
+    def __init__(self, timetable, coordinator, agent_directory):
         self.timetable = timetable
         self.coordinator = coordinator
-        self.agent_names = agent_names
+        self.agent_directory = agent_directory
 
     async def page(self, request):
         return self.context(request)
+
+    async def agents(self, request):
+        manager = request["signed_in_user"]["role"] in MANAGERS
+        return {"agents": self.agent_directory.overview(manager)}
 
     async def update(self, request):
         if request["signed_in_user"]["role"] not in MANAGERS:
@@ -41,4 +45,8 @@ class DashboardController:
         user = request["signed_in_user"]
         manager = user["role"] in MANAGERS
         context = self.timetable.dashboard(request.query.get("cohort", ""), manager)
-        return {**context, "user": user, "manager": manager, "error": error, "agent_names": self.agent_names}
+        return {
+            **context, "user": user, "manager": manager, "error": error,
+            "agent_names": self.agent_directory.names,
+            "agent_overview": self.agent_directory.overview(manager),
+        }

@@ -28,39 +28,44 @@ class CoordinatorAgent(MessageAgent):
 
     async def schedule(self, close_room=None, withdraw=None):
         async with self.scheduling:
-            await self.recover()
-            if close_room is not None:
-                response = await self.call(RESOURCES[1], "close", {"room_id": close_room})
-                if response.get("error"):
-                    return response["error"]
-            if withdraw is not None:
-                response = await self.call(RESOURCES[0], "withdraw", withdraw)
-                if response.get("error"):
-                    return response["error"]
-            with self.database.transaction() as db:
-                epoch = db.execute("INSERT INTO scheduling_epochs DEFAULT VALUES").lastrowid
-                affected = self.invalidate_disruptions(db, epoch)
-                sessions = db.execute(
-                    """SELECT s.id FROM sessions s WHERE NOT EXISTS (
-                           SELECT 1 FROM assignments a WHERE a.session_id = s.id
-                             AND a.state IN ('COMMITTED', 'PUBLISHED')
-                       )
-                       ORDER BY s.course_id"""
-                ).fetchall()
+            action = "repair" if close_room is not None or withdraw is not None else "schedule"
+            with self.track_activity(action):
+                return await self.run_schedule(close_room, withdraw)
 
-            for transaction_id in affected:
-                await self.deliver_decision(transaction_id)
-            ranked = []
-            for session in sessions:
-                reply = await self.call(COURSE, "rank", {"session_id": session["id"]})
-                ranked.append((session["id"], reply))
-            ranked.sort(key=lambda entry: len(entry[1].get("candidates", [])))
-            for session_id, reply in ranked:
-                # Re-rank against holds committed for earlier sessions.
-                if reply.get("candidates"):
-                    reply = await self.call(COURSE, "rank", {"session_id": session_id})
-                await self.schedule_session(epoch, session_id, reply)
-            return None
+    async def run_schedule(self, close_room, withdraw):
+        await self.recover()
+        if close_room is not None:
+            response = await self.call(RESOURCES[1], "close", {"room_id": close_room})
+            if response.get("error"):
+                return response["error"]
+        if withdraw is not None:
+            response = await self.call(RESOURCES[0], "withdraw", withdraw)
+            if response.get("error"):
+                return response["error"]
+        with self.database.transaction() as db:
+            epoch = db.execute("INSERT INTO scheduling_epochs DEFAULT VALUES").lastrowid
+            affected = self.invalidate_disruptions(db, epoch)
+            sessions = db.execute(
+                """SELECT s.id FROM sessions s WHERE NOT EXISTS (
+                       SELECT 1 FROM assignments a WHERE a.session_id = s.id
+                         AND a.state IN ('COMMITTED', 'PUBLISHED')
+                   )
+                   ORDER BY s.course_id"""
+            ).fetchall()
+
+        for transaction_id in affected:
+            await self.deliver_decision(transaction_id)
+        ranked = []
+        for session in sessions:
+            reply = await self.call(COURSE, "rank", {"session_id": session["id"]})
+            ranked.append((session["id"], reply))
+        ranked.sort(key=lambda entry: len(entry[1].get("candidates", [])))
+        for session_id, reply in ranked:
+            # Re-rank against holds committed for earlier sessions.
+            if reply.get("candidates"):
+                reply = await self.call(COURSE, "rank", {"session_id": session_id})
+            await self.schedule_session(epoch, session_id, reply)
+        return None
 
     async def schedule_session(self, epoch, session_id, reply):
         reasons = []

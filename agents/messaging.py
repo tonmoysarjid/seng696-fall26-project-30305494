@@ -1,5 +1,6 @@
 import asyncio
 import json
+from contextlib import contextmanager
 from uuid import uuid4
 
 from spade.agent import Agent
@@ -15,6 +16,16 @@ class MessageAgent(Agent):
         super().__init__(jid, password)
         self.database = database
         self.pending = {}
+        self.current_action = None
+
+    @contextmanager
+    def track_activity(self, action):
+        previous = self.current_action
+        self.current_action = action
+        try:
+            yield
+        finally:
+            self.current_action = previous
 
     async def setup(self):
         self.requests = self.Requests()
@@ -62,7 +73,11 @@ class MessageAgent(Agent):
             sender = str(message.sender.bare)
             try:
                 envelope = json.loads(message.body)
-                reply = await self.agent.handle(sender, message.thread, envelope["action"], envelope["data"])
+                action = envelope["action"]
+                if not isinstance(action, str):
+                    raise ValueError("Invalid action")
+                with self.agent.track_activity(action):
+                    reply = await self.agent.handle(sender, message.thread, action, envelope["data"])
             except (KeyError, TypeError, ValueError):
                 reply = {"error": "INVALID_REQUEST"}
             await self.send(self.agent.packet(sender, "reply", message.thread, reply))

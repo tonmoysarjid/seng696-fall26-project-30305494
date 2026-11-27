@@ -37,7 +37,7 @@ async def run_timetabling(database, project_dir):
             port=10000,
             templates_path=str(project_dir / "templates"),
         )
-        print("Login page running at http://127.0.0.1:10000/login")
+        print("University Timetabling is running at http://127.0.0.1:10000/")
         await spade.wait_until_finished(coordinator)
     finally:
         for agent in reversed(started):

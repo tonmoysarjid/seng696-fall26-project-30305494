@@ -1,0 +1,32 @@
+{% extends "timetabling_base.html" %}
+
+{% block title %}Home{% endblock %}
+{% block page_class %}landing-page{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/assets/css/agent-portraits.css">
+<link rel="stylesheet" href="/assets/css/access.css">
+{% endblock %}
+
+{% block content %}
+<section class="landing-banner" aria-labelledby="landing-title">
+  <div class="landing-banner-copy">
+    <h1 id="landing-title">University Timetabling</h1>
+    <p>Course, lecturer, room, and coordinator agents negotiate a timetable while checking availability, capacity, and cohort conflicts.</p>
+    <a class="landing-login" href="/login">Log in <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="landing-agent-team">
+    {% include "agent_team.html" %}
+  </div>
+</section>
+<section class="landing-roles" aria-labelledby="gaia-heading">
+  <h2 id="gaia-heading">Four GAIA roles, one timetable</h2>
+  <dl>
+    {% for role, responsibility in roles %}
+    <div class="agent-a{{ loop.index }}">
+      <dt>{{ role }}</dt>
+      <dd>{{ responsibility }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+{% endblock %}

@@ -1,0 +1,111 @@
+.landing-page,
+.login-page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: #edf2f5;
+}
+
+.landing-page main {
+  box-sizing: border-box;
+  width: min(100%, 78rem);
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+.landing-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+  align-items: center;
+  gap: clamp(1.75rem, 5vw, 4rem);
+  padding: clamp(1.5rem, 6vw, 5rem);
+  border-radius: clamp(1rem, 2vw, 1.75rem);
+  background: radial-gradient(ellipse at 100% 0, #20545c, transparent 65%), #17273a;
+  color: #fff;
+  box-shadow: 0 1rem 3rem #17273a29;
+}
+
+.landing-banner h1 {
+  margin: 0;
+  font-size: clamp(2.15rem, 6vw, 4.75rem);
+  line-height: 1.04;
+  letter-spacing: -.045em;
+}
+
+.landing-banner-copy p {
+  max-width: 35ch;
+  margin: 1rem 0 1.5rem;
+  color: #d4e6ee;
+  font-size: clamp(1rem, 1.6vw, 1.15rem);
+}
+
+.landing-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .65rem 1.05rem;
+  border-radius: .5rem;
+  background: #bfeee0;
+  color: #153c38;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.landing-login:hover { background: #d7f8ee; }
+.landing-login:focus-visible,
+.login-banner a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+.landing-agent-team .agent-team {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 0;
+}
+
+.landing-agent-team .agent-portrait { height: clamp(4rem, 8vw, 6.75rem); }
+.landing-agent-team .agent-robot { scale: .8; }
+.landing-agent-team .agent-team li > span:last-child { color: #e1eef5; font-size: .8rem; }
+
+.login-page main {
+  width: min(calc(100% - 2rem), 28rem);
+  margin-block: 2rem;
+  overflow: hidden;
+  border: 1px solid #cfd9e2;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 12px 32px #19283b18;
+}
+
+.login-banner {
+  padding: 1.1rem clamp(1.25rem, 5vw, 2.25rem);
+  border-bottom: 3px solid #77cbb7;
+  background: #17273a;
+}
+
+.login-banner a { color: #fff; font-weight: 700; text-decoration: none; }
+.login-banner a:hover { text-decoration: underline; }
+.login-form { padding: clamp(1.25rem, 5vw, 2.25rem); }
+.login-form h1 { margin: 0 0 1.25rem; line-height: 1.15; }
+.login-form button { width: 100%; font-weight: 700; }
+#login-status { margin: 0 0 1rem; font-size: .875rem; }
+
+@media (max-width: 42rem) {
+  .landing-banner { grid-template-columns: minmax(0, 1fr); }
+  .landing-agent-team { max-width: 27rem; }
+}
+
+.landing-roles { margin-top: clamp(1.5rem, 4vw, 3rem); }
+.landing-roles h2 { margin: 0 0 .85rem; font-size: clamp(1.35rem, 2.7vw, 1.85rem); }
+.landing-roles dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .75rem;
+  margin: 0;
+}
+.landing-roles dl > div {
+  padding: 1rem;
+  border: 1px solid #cfd9e2;
+  border-top: .25rem solid var(--agent-ink);
+  border-radius: .75rem;
+  background: #fff;
+}
+.landing-roles dt { font-weight: 750; color: var(--agent-ink); }
+.landing-roles dd { margin: .35rem 0 0; color: #4c6273; font-size: .9rem; }

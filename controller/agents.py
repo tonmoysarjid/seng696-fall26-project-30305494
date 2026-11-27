@@ -11,6 +11,24 @@ EVENT_LABELS = {
     "INVALIDATED": "Removed a disrupted assignment",
     "CANCEL": "Released a reservation",
 }
+ROLE_SUMMARIES = {
+    "A1": ("Course Representative", "Ranks feasible slots and proposes candidate assignments."),
+    "A2": ("Lecturer Representative", "Checks lecturer availability and reserves teaching time."),
+    "A3": ("Room Representative", "Checks room capacity, equipment, and conflicting bookings."),
+    "A4": ("Timetable Coordinator", "Checks cohort conflicts, records decisions, and publishes confirmed classes."),
+}
+ACTION_LABELS = {
+    "rank": "Ranking candidate slots",
+    "propose": "Requesting resource offers",
+    "hold": "Checking a reservation",
+    "prepare": "Preparing a reservation",
+    "decision": "Applying a decision",
+    "cancel": "Releasing a reservation",
+    "close": "Recording a room closure",
+    "withdraw": "Updating lecturer availability",
+    "schedule": "Coordinating a scheduling run",
+    "repair": "Coordinating a timetable repair",
+}
 
 
 class AgentsController:
@@ -18,6 +36,34 @@ class AgentsController:
         self.agents = agents
         self.timetable = timetable
         self.names = {agent.participant: agent.display_name for agent in agents}
+
+    async def cover(self, request):
+        return {"roles": list(ROLE_SUMMARIES.values())}
+
+    def overview(self, show_details=False):
+        latest = self.timetable.latest_agent_activity()
+        cards = []
+        for agent in self.agents:
+            actor = agent.participant
+            role, responsibility = ROLE_SUMMARIES[actor]
+            running = agent.is_alive()
+            action = ACTION_LABELS.get(agent.current_action) if running else None
+            event = latest.get(actor)
+            detail = " · ".join(filter(None, (event["course"], event["reason"]))) if event and show_details else ""
+            cards.append({
+                "id": actor, "name": agent.display_name, "role": role, "responsibility": responsibility,
+                "state": "working" if action else "ready" if running else "stopped",
+                "status": action or ("Ready" if running else "Stopped"),
+                "latest": self.event_label(event) if event else "No recorded activity",
+                "sequence": event["sequence"] if event else None,
+                "detail": detail,
+                "timestamp": event["timestamp"] if event else "",
+            })
+        return cards
+
+    @staticmethod
+    def event_label(event):
+        return EVENT_LABELS.get(event["event"], event["event"].replace("_", " ").capitalize())
 
     def snapshot(self, selected=None):
         return {
@@ -34,14 +80,14 @@ class AgentsController:
                 {
                     **row,
                     "name": self.names.get(row["actor"], row["actor"]),
-                    "label": EVENT_LABELS.get(row["event"], row["event"].replace("_", " ").capitalize()),
+                    "label": self.event_label(row),
                 }
                 for row in self.timetable.agent_activity(selected)
             ],
         }
 
     async def page(self, request):
-        return self.snapshot()
+        return {**self.snapshot(), "user": request["signed_in_user"], "manager": True}
 
     async def activity(self, request):
         selected = request.query.get("agent")

@@ -1,15 +1,11 @@
-{% extends "timetabling_base.html" %}
+{% extends "timetabling_workspace.html" %}
+{% set workspace_page = "agents" %}
 
-{% block title %}Agents{% endblock %}
-{% block page_class %}dashboard-page agents-page{% endblock %}
-{% block styles %}
-<link rel="stylesheet" href="/assets/css/agent-portraits.css">
-{% endblock %}
+{% block title %}Live agent monitor{% endblock %}
 
-{% block content %}
-<header class="agent-header">
-  <a href="/dashboard">Back to dashboard</a>
-  <h1>Agents</h1>
+{% block workspace_content %}
+<header class="agent-header" id="agent-monitor" tabindex="-1">
+  <h1>Live agent monitor</h1>
   <p>Choose an agent to see its scheduling activity.</p>
 </header>
 <div class="agent-grid">
@@ -48,5 +44,8 @@
   </ol>
   <p id="agent-empty"{% if events %} hidden{% endif %}>No scheduling activity yet. Run scheduling from the dashboard to see events here.</p>
 </section>
+{% endblock %}
+
+{% block workspace_scripts %}
 <script src="/assets/js/agents.js" defer></script>
 {% endblock %}

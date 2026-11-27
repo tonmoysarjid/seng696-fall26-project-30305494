@@ -1,51 +1,6 @@
-{% extends "timetabling_base.html" %}
+{% extends "timetabling_workspace.html" %}
 
-{% block title %}Dashboard{% endblock %}
-{% block page_class %}dashboard-page workspace-page{% endblock %}
-{% block styles %}
-<link rel="stylesheet" href="/assets/css/agent-portraits.css">
-<link rel="stylesheet" href="/assets/css/dashboard.css">
-{% endblock %}
-
-{% block content %}
-<a class="workspace-skip" href="#overview">Skip to dashboard</a>
-<aside class="workspace-sidebar" aria-label="Timetabling workspace">
-  <a class="workspace-brand" href="/dashboard">University Timetabling</a>
-  <nav class="workspace-nav" aria-label="Dashboard">
-    <a href="#overview" data-panel-link>Overview</a>
-    <a href="#timetable" data-panel-link>Published timetable</a>
-    {% if manager %}
-    <a href="#scheduling" data-panel-link>Scheduling</a>
-    <a href="#unresolved" data-panel-link>Unresolved courses</a>
-    <a href="#activity" data-panel-link>Agent activity</a>
-    {% endif %}
-    {% if user.role == "SUPERADMIN" %}
-    <a href="/agents">Live agent monitor</a>
-    <a href="/users">Add a user</a>
-    {% endif %}
-  </nav>
-</aside>
-
-<div class="workspace-column">
-  <header class="workspace-topbar" aria-label="Dashboard toolbar">
-    <div class="workspace-location">
-      <a href="/dashboard">Dashboard</a>
-      <strong id="workspace-panel-name">Overview</strong>
-    </div>
-    <div class="workspace-account">
-      <div class="workspace-identity">
-        <span class="workspace-avatar" aria-hidden="true">{{ user.email[:1] | upper }}</span>
-        <div>
-          <strong>{{ user.email }}</strong>
-          <span class="workspace-role">{{ "Superadmin" if user.role == "SUPERADMIN" else user.role | title }}</span>
-        </div>
-      </div>
-      <form method="post" action="/logout">
-        <button type="submit">Sign out</button>
-      </form>
-    </div>
-  </header>
-<div class="workspace-content" data-default-panel="{{ 'scheduling' if error and manager else 'timetable' if cohort_id else 'overview' }}">
+{% block workspace_content %}
 {% if error %}<p class="error workspace-error" role="alert">{{ error }}</p>{% endif %}
 <section id="overview" data-dashboard-panel tabindex="-1" aria-labelledby="overview-heading">
 <header class="workspace-heading">
@@ -62,8 +17,37 @@
   {% endif %}
 </dl>
 <section class="dashboard-panel dashboard-agent-team" aria-labelledby="agent-team-heading">
-  <h2 id="agent-team-heading">Your scheduling agents</h2>
-  {% include "agent_team.html" %}
+  <div class="agent-workspace-heading">
+    <div>
+      <h2 id="agent-team-heading">Your scheduling agents</h2>
+      <p>Open a card to see its GAIA role and most recent action.</p>
+    </div>
+    {% if manager and session_count %}
+    <form method="post" action="/dashboard" id="run-with-agents">
+      <input type="hidden" name="action" value="schedule">
+      <button type="submit">Run scheduling</button>
+    </form>
+    {% endif %}
+  </div>
+  <p id="agent-run-status" role="status" hidden></p>
+  <div class="agent-grid" id="dashboard-agent-grid">
+    {% for agent in agent_overview %}
+    <details class="agent-card agent-{{ agent.id | lower }}{% if agent.state == 'working' %} is-running{% endif %}" data-overview-agent="{{ agent.id }}" data-state="{{ agent.state }}" data-sequence="{{ agent.sequence or '' }}">
+      <summary class="overview-agent-summary">
+        {% include "agent_portrait.html" %}
+        <strong>{{ agent.name }}</strong>
+        <span class="agent-status">{{ agent.status }}</span>
+      </summary>
+      <div class="overview-agent-details">
+        <strong>{{ agent.role }}</strong>
+        <p>{{ agent.responsibility }}</p>
+        <p><span>Latest action</span><strong data-agent-latest>{{ agent.latest }}</strong></p>
+        <p data-agent-detail{% if not agent.detail %} hidden{% endif %}>{{ agent.detail }}</p>
+        <time data-agent-time datetime="{{ agent.timestamp }}"{% if not agent.timestamp %} hidden{% endif %}>{{ agent.timestamp[11:19] }} UTC</time>
+      </div>
+    </details>
+    {% endfor %}
+  </div>
 </section>
 </section>
 
@@ -187,7 +171,9 @@
   {% endif %}
 </section>
 {% endif %}
-</div>
-</div>
+{% endblock %}
+
+{% block workspace_scripts %}
 <script src="/assets/js/dashboard.js" defer></script>
+<script src="/assets/js/dashboard-agents.js" defer></script>
 {% endblock %}

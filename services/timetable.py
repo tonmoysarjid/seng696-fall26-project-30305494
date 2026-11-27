@@ -111,6 +111,20 @@ class TimetableService:
     def agent_activity(self, agent=None):
         return [dict(row) for row in self.database.query(ACTIVITY_SQL, (agent, agent))]
 
+    def latest_agent_activity(self):
+        return {
+            row["actor"]: dict(row)
+            for row in self.database.query(
+                """SELECT e.rowid AS sequence, e.actor, e.event, e.timestamp, e.reason, c.name AS course
+                   FROM audit_events e
+                   JOIN (SELECT max(rowid) AS event_id FROM audit_events GROUP BY actor) latest
+                     ON latest.event_id = e.rowid
+                   LEFT JOIN scheduling_transactions t ON t.id = e.transaction_id
+                   LEFT JOIN sessions s ON s.id = t.session_id
+                   LEFT JOIN courses c ON c.id = s.course_id"""
+            )
+        }
+
     @staticmethod
     def format_time(minutes):
         hours, minutes = divmod(minutes, 60)
