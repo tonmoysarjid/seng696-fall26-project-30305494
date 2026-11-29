@@ -2,18 +2,16 @@
   <div class="panel-title">
     <div>
       <h2 id="timetable-heading">Published timetable</h2>
-      {% if manager and publication %}<p>Publication {{ publication }} · {{ timetable | length }} {{ "class" if timetable | length == 1 else "classes" }} shown</p>{% endif %}
     </div>
-    {% if timetable %}
     <div class="timetable-view-switch" aria-label="Timetable view" hidden>
       <button type="button" data-timetable-view="week" aria-pressed="true">Week</button>
       <button type="button" data-timetable-view="list" aria-pressed="false">List</button>
     </div>
-    {% endif %}
   </div>
   {% if cohorts or timetable_lecturers %}
-  <form class="cohort-filter" method="get" action="/dashboard#timetable">
+  <form class="cohort-filter timetable-filters" method="get" action="/dashboard#timetable" data-timetable-filter>
     {% if cohorts %}
+    <div class="timetable-filter-field">
     <label for="cohort">Cohort</label>
     <select id="cohort" name="cohort">
       <option value="">All cohorts</option>
@@ -21,8 +19,10 @@
       <option value="{{ cohort.id }}"{% if cohort.id == cohort_id %} selected{% endif %}>{{ cohort.name }}</option>
       {% endfor %}
     </select>
+    </div>
     {% endif %}
     {% if timetable_lecturers %}
+    <div class="timetable-filter-field">
     <label for="timetable-lecturer">Lecturer</label>
     <select id="timetable-lecturer" name="lecturer">
       <option value="">All lecturers</option>
@@ -30,28 +30,44 @@
       <option value="{{ lecturer.id }}"{% if lecturer.id == lecturer_id %} selected{% endif %}>{{ lecturer.name }}</option>
       {% endfor %}
     </select>
+    </div>
     {% endif %}
     <button type="submit">Show timetable</button>
+    <a class="timetable-clear" href="/dashboard#timetable" data-clear-timetable{% if not cohort_id and not lecturer_id %} hidden{% endif %}>Clear filters</a>
   </form>
   {% endif %}
+  <p class="timetable-filter-status" role="status" data-filter-status></p>
+  <div data-timetable-results>
+  <p class="timetable-result-count" data-result-count>{{ timetable | length }} {{ "class" if timetable | length == 1 else "classes" }}{% if cohort_id or lecturer_id %} matching your filters{% else %} published{% endif %}{% if manager and publication %} · Publication {{ publication }}{% endif %}</p>
   {% if timetable %}
-  <div class="timetable-week" data-timetable-layout="week">
-    {% for day in weekdays %}
-    {% set classes = timetable | selectattr("weekday", "equalto", loop.index) | list %}
-    <section class="timetable-day" aria-label="{{ day }}">
-      <h3>{{ day }}</h3>
-      {% for row in classes %}
-      <article class="timetable-class">
-        <span class="timetable-time">{{ row.time }}</span>
-        <strong>{{ row.course }}</strong>
-        <span>{{ row.lecturer }}</span>
-        <span>{{ row.room }} · {{ row.cohort }}</span>
-      </article>
-      {% else %}
-      <p>No classes</p>
+  <div class="timetable-week" data-timetable-layout="week" role="region" aria-label="Weekly timetable" tabindex="0">
+    <table class="timetable-calendar" aria-label="Published classes by day and time">
+      <thead>
+        <tr>
+          <th scope="col">Time</th>
+          {% for day in weekdays %}<th scope="col">{{ day }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for period in timetable_periods %}
+      {% set classes = timetable | selectattr("start_minute", "equalto", period.start) | selectattr("end_minute", "equalto", period.end) | list %}
+      <tr>
+        <th scope="row" class="calendar-time">{{ period.label }}</th>
+        {% for day in weekdays %}
+        <td>
+          {% for row in classes | selectattr("weekday", "equalto", loop.index) %}
+          <article class="timetable-class">
+            <strong>{{ row.course }}</strong>
+            <span>{{ row.lecturer }}</span>
+            <span class="timetable-class-location">{{ row.room }} · {{ row.cohort }}</span>
+          </article>
+          {% endfor %}
+        </td>
+        {% endfor %}
+      </tr>
       {% endfor %}
-    </section>
-    {% endfor %}
+      </tbody>
+    </table>
   </div>
   <div class="table-scroll" data-timetable-layout="list" hidden>
     <table>
@@ -64,7 +80,8 @@
     </table>
   </div>
   {% else %}
-  <p>{% if cohort_id or lecturer_id %}No published classes match these filters.{% else %}No published classes yet.{% endif %}</p>
+  <p class="timetable-empty">{% if cohort_id or lecturer_id %}No published classes match these filters. Try a different cohort or lecturer.{% else %}No published classes yet.{% endif %}</p>
   {% endif %}
+  </div>
 </section>
 

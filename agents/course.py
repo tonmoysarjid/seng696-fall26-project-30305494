@@ -9,7 +9,7 @@ SELECT s.id AS slot_id, r.id AS room_id, c.lecturer_id, c.cohort_id,
 FROM sessions s0 JOIN courses c ON c.id = s0.course_id
 JOIN lecturers l ON l.id = c.lecturer_id
 JOIN lecturer_availability a ON a.lecturer_id = l.id AND a.allowed = 1
-JOIN slots s ON s.id = a.slot_id
+JOIN slots s ON s.id = a.slot_id AND s.enabled = 1
 JOIN rooms r ON r.operational = 1 AND r.capacity >= c.enrolment
 LEFT JOIN course_preferences p ON p.course_id = c.id AND p.slot_id = s.id
 WHERE s0.id = ?

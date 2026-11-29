@@ -2,6 +2,15 @@
   font: 1rem/1.5 system-ui, sans-serif;
   color: #19283b;
   background: #edf2f5;
+  scrollbar-gutter: stable;
+}
+
+@view-transition { navigation: auto; }
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: .14s; animation-timing-function: ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 
 body { margin: 0; }

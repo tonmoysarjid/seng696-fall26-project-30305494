@@ -20,6 +20,12 @@ class ResourceAgent(MessageAgent):
             if not transaction:
                 return {"error": "UNKNOWN_TRANSACTION"}
 
+            if action in {"hold", "prepare"} and not db.execute(
+                "SELECT 1 FROM slots WHERE id = json_extract(?, '$.slot_id') AND enabled = 1",
+                (transaction["candidate"],),
+            ).fetchone():
+                return {"error": "TIME_SLOT_UNAVAILABLE"}
+
             if action == "hold":
                 reply = self.hold(db, transaction)
             elif action == "prepare":

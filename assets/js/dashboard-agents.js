@@ -3,6 +3,7 @@ const scheduling = document.querySelector("#scheduling");
 let polling = false;
 let runningJob = false;
 let timetableView = "week";
+let filterRequest;
 
 function updateAgent(card, agent) {
   const sequence = agent.sequence == null ? "" : String(agent.sequence);
@@ -50,25 +51,90 @@ async function refreshAgents() {
 function showTimetableView() {
   const timetable = document.querySelector("#timetable");
   const viewSwitch = timetable.querySelector(".timetable-view-switch");
-  if (!viewSwitch) return;
-  viewSwitch.hidden = false;
+  const layouts = timetable.querySelectorAll("[data-timetable-layout]");
+  viewSwitch.hidden = !layouts.length;
   for (const button of viewSwitch.querySelectorAll("[data-timetable-view]")) {
     button.setAttribute("aria-pressed", String(button.dataset.timetableView === timetableView));
   }
-  for (const layout of timetable.querySelectorAll("[data-timetable-layout]")) {
+  for (const layout of layouts) {
     layout.hidden = layout.dataset.timetableLayout !== timetableView;
   }
 }
 
+async function filterTimetable(form) {
+  filterRequest?.abort();
+  const request = new AbortController();
+  filterRequest = request;
+  const panel = document.querySelector("#timetable");
+  const results = panel.querySelector("[data-timetable-results]");
+  const status = panel.querySelector("[data-filter-status]");
+  const url = new URL(form.action);
+  for (const [key, value] of new FormData(form)) {
+    if (value) url.searchParams.set(key, value);
+  }
+  status.classList.remove("is-announcement");
+  status.textContent = "Updating timetable…";
+  results.setAttribute("aria-busy", "true");
+
+  try {
+    const response = await fetch(url.pathname + url.search, { signal: request.signal });
+    if (!response.ok) throw new Error();
+    if (new URL(response.url).pathname === "/login") {
+      window.location.assign("/login");
+      return;
+    }
+    const parsed = new DOMParser().parseFromString(await response.text(), "text/html");
+    const updated = parsed.querySelector("[data-timetable-results]");
+    if (request.signal.aborted) return;
+    if (!updated) throw new Error();
+    results.replaceChildren(...updated.childNodes);
+    const metrics = parsed.querySelector(".workspace-metrics");
+    if (metrics) document.querySelector(".workspace-metrics").replaceChildren(...metrics.childNodes);
+    form.querySelector("[data-clear-timetable]").hidden = !url.search;
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + window.location.hash);
+    showTimetableView();
+    status.classList.add("is-announcement");
+    status.textContent = results.querySelector("[data-result-count]").textContent;
+  } catch {
+    if (!request.signal.aborted) {
+      status.textContent = "Could not update the timetable. Try Show timetable again.";
+    }
+  } finally {
+    if (filterRequest === request) {
+      filterRequest = undefined;
+      results.removeAttribute("aria-busy");
+    }
+  }
+}
+
 document.addEventListener("click", (event) => {
+  const clear = event.target.closest("[data-clear-timetable]");
+  if (clear) {
+    event.preventDefault();
+    const form = clear.closest("form");
+    for (const select of form.querySelectorAll("select")) select.value = "";
+    form.querySelector("select")?.focus();
+    void filterTimetable(form);
+    return;
+  }
   const button = event.target.closest("button[data-timetable-view]");
   if (!button) return;
   timetableView = button.dataset.timetableView;
   showTimetableView();
 });
 
+document.addEventListener("change", (event) => {
+  const form = event.target.closest("[data-timetable-filter]");
+  if (form) void filterTimetable(form);
+});
+
 document.addEventListener("submit", async (event) => {
   const form = event.target;
+  if (form.matches("[data-timetable-filter]")) {
+    event.preventDefault();
+    void filterTimetable(form);
+    return;
+  }
   if (!form.matches("form[data-agent-job]")) return;
   event.preventDefault();
   if (runningJob) return;
@@ -82,7 +148,7 @@ document.addEventListener("submit", async (event) => {
   void refreshAgents();
 
   try {
-    const response = await fetch(form.action, { method: "POST", body: payload });
+    const response = await fetch(form.getAttribute("action"), { method: "POST", body: payload });
     if (!response.ok) throw new Error();
     if (new URL(response.url).pathname === "/login") {
       window.location.assign("/login");
@@ -104,7 +170,13 @@ document.addEventListener("submit", async (event) => {
       if (!filtered.ok || filtered.redirected) throw new Error();
       updated = parser.parseFromString(await filtered.text(), "text/html");
     }
-    for (const selector of [".workspace-metrics", "#scheduling-controls", "#timetable", "#unresolved", "#activity"]) {
+    const selectors = [".workspace-metrics", "#scheduling-controls", "#unresolved", "#activity"];
+    if (filterRequest) {
+      void filterTimetable(document.querySelector("[data-timetable-filter]"));
+    } else {
+      selectors.push("#timetable");
+    }
+    for (const selector of selectors) {
       const current = document.querySelector(selector);
       const next = updated.querySelector(selector);
       if (current && next) current.replaceChildren(...next.childNodes);

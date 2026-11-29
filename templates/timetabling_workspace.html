@@ -20,6 +20,7 @@
     <a href="{{ '/dashboard' if workspace_page else '' }}#scheduling"{% if not workspace_page %} data-panel-link{% endif %}>Scheduling</a>
     <a href="{{ '/dashboard' if workspace_page else '' }}#unresolved"{% if not workspace_page %} data-panel-link{% endif %}>Unresolved courses</a>
     <a href="{{ '/dashboard' if workspace_page else '' }}#activity"{% if not workspace_page %} data-panel-link{% endif %}>Agent activity</a>
+    <a href="/timeslots"{% if workspace_page == "timeslots" %} aria-current="page"{% endif %}>Timeslots</a>
     {% endif %}
     {% if workspace_user.role == "SUPERADMIN" %}
     <a href="/agents"{% if workspace_page == "agents" %} aria-current="page"{% endif %}>Live agent monitor</a>

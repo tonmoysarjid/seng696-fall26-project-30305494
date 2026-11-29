@@ -26,13 +26,14 @@ class CoordinatorAgent(MessageAgent):
         except TimeoutError:
             return {"error": "REPLY_TIMEOUT"}
 
-    async def schedule(self, close_room=None, withdraw=None, lecturer_assignment=None):
+    async def schedule(self, close_room=None, withdraw=None, lecturer_assignment=None, slot_change=None):
         async with self.scheduling:
-            action = "repair" if any(option is not None for option in (close_room, withdraw, lecturer_assignment)) else "schedule"
+            repairs = (close_room, withdraw, lecturer_assignment, slot_change)
+            action = "repair" if any(option is not None for option in repairs) else "schedule"
             with self.track_activity(action):
-                return await self.run_schedule(close_room, withdraw, lecturer_assignment)
+                return await self.run_schedule(*repairs)
 
-    async def run_schedule(self, close_room, withdraw, lecturer_assignment):
+    async def run_schedule(self, close_room, withdraw, lecturer_assignment, slot_change):
         await self.recover()
         if close_room is not None:
             response = await self.call(RESOURCES[1], "close", {"room_id": close_room})
@@ -43,6 +44,10 @@ class CoordinatorAgent(MessageAgent):
             if response.get("error"):
                 return response["error"]
         with self.database.transaction() as db:
+            if slot_change is not None:
+                error = slot_change.apply(db)
+                if error:
+                    return error
             if lecturer_assignment is not None:
                 error = self.assign_lecturer(db, *lecturer_assignment)
                 if error:
@@ -232,14 +237,17 @@ class CoordinatorAgent(MessageAgent):
 
     def invalidate_disruptions(self, db, epoch):
         affected = db.execute(
-            """SELECT a.*, CASE WHEN c.lecturer_id <> a.lecturer_id THEN 'LECTURER_REASSIGNED'
+            """SELECT a.*, CASE WHEN ts.enabled = 0 THEN 'TIME_SLOT_REMOVED'
+                                WHEN c.lecturer_id <> a.lecturer_id THEN 'LECTURER_REASSIGNED'
                                 WHEN r.operational = 0 THEN 'ROOM_CLOSED'
                                 ELSE 'LECTURER_UNAVAILABLE' END AS reason
                FROM assignments a JOIN rooms r ON r.id = a.room_id
                JOIN sessions s ON s.id = a.session_id JOIN courses c ON c.id = s.course_id
+               JOIN slots ts ON ts.id = a.slot_id
                LEFT JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
                WHERE a.state IN ('COMMITTED', 'PUBLISHED')
-                 AND (c.lecturer_id <> a.lecturer_id OR r.operational = 0 OR coalesce(la.allowed, 0) = 0)"""
+                 AND (ts.enabled = 0 OR c.lecturer_id <> a.lecturer_id
+                      OR r.operational = 0 OR coalesce(la.allowed, 0) = 0)"""
         ).fetchall()
         for assignment in affected:
             transaction_id = assignment["transaction_id"]

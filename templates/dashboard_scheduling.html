@@ -46,7 +46,7 @@
       <label for="slot">Unavailable time slot</label>
       <select id="slot" name="slot_id" required>
         <option value="">Choose a slot</option>
-        {% for slot in slots %}<option value="{{ slot.id }}">{{ slot.id }}</option>{% endfor %}
+        {% for slot in slots %}<option value="{{ slot.id }}">{{ slot.label }}</option>{% endfor %}
       </select>
       <button type="submit" name="action" value="withdraw">Mark unavailable and repair</button>
     </form>

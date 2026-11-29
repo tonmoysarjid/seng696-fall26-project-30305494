@@ -1,0 +1,101 @@
+{% extends "timetabling_workspace.html" %}
+{% set workspace_page = "timeslots" %}
+{% set workspace_title = "Timeslots" %}
+{% set workspace_target = "slot-config" %}
+
+{% macro display_time(minutes) -%}
+  {%- set hour = minutes // 60 % 24 -%}
+  {{ hour % 12 or 12 }}:{{ "%02d" | format(minutes % 60) }} {{ "AM" if hour < 12 else "PM" }}
+{%- endmacro %}
+
+{% block title %}Timeslots{% endblock %}
+{% block workspace_content %}
+<section id="slot-config" class="dashboard-panel configuration-panel" tabindex="-1" aria-labelledby="slot-config-title">
+  <div class="panel-title">
+    <div>
+      <h1 id="slot-config-title">Timeslots</h1>
+      <p>Choose a range of one-hour slots. Generating replaces the slot list for each checked weekday. Other days stay as they are.</p>
+    </div>
+    {% if selected %}<a href="/timeslots" data-slot-navigation>Cancel</a>{% endif %}
+  </div>
+
+  <div class="slot-feedback" aria-live="polite">
+    {% if notice %}<p class="success">{{ notice }}</p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  </div>
+
+  <form class="slot-form" method="post" action="/timeslots" aria-labelledby="slot-form-title">
+    <input type="hidden" name="action" value="{{ action }}">
+    {% if selected %}<input type="hidden" name="slot_id" value="{{ selected.id }}">{% endif %}
+    {% if action == "generate" %}
+    <h2 id="slot-form-title">Generate weekly slots</h2>
+    <fieldset class="slot-weekday-select">
+      <legend>Weekdays</legend>
+      {% for day in days %}
+      <label class="slot-weekday-choice">
+        <input type="checkbox" name="weekdays" value="{{ loop.index }}"{% if loop.index | string in selected_days %} checked{% endif %}>
+        <span>{{ day }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <div class="slot-form-fields">
+      <div>
+        <label for="slot-start">Start time</label>
+        <input id="slot-start" name="start" type="time" value="{{ start or '' }}" max="23:00" required>
+      </div>
+      <div>
+        <label for="slot-end">End time</label>
+        <input id="slot-end" name="end" type="time" value="{{ end or '' }}" required>
+      </div>
+      <button type="submit">Generate slots</button>
+    </div>
+    {% elif action == "delete" %}
+    <h2 id="slot-form-title">Delete time slot</h2>
+    <p>Remove {{ selected.day }} {{ display_time(selected.start_minute) }}–{{ display_time(selected.end_minute) }}? The agents will try to reschedule any affected classes.</p>
+    <button type="submit" class="slot-delete-button">Delete time slot</button>
+    {% else %}
+    <h2 id="slot-form-title">Edit time slot</h2>
+    <div class="slot-form-fields">
+      <div>
+        <label for="slot-weekday">Weekday</label>
+        <select id="slot-weekday" name="weekday" required>
+          {% for day in days %}<option value="{{ loop.index }}"{% if loop.index == weekday %} selected{% endif %}>{{ day }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="slot-start">Start time</label>
+        <input id="slot-start" name="start" type="time" value="{{ start }}" max="23:00" required>
+      </div>
+      <button type="submit">Save changes</button>
+    </div>
+    {% endif %}
+  </form>
+
+  <div class="slot-week">
+    {% for day, slots in slots_by_day.items() %}
+    <section class="slot-day" aria-labelledby="slot-day-{{ loop.index }}">
+      <h2 id="slot-day-{{ loop.index }}">{{ day }}</h2>
+      {% if slots %}
+      <ul>
+        {% for slot in slots %}
+        <li>
+          <strong>{{ display_time(slot.start_minute) }}–{{ display_time(slot.end_minute) }}</strong>
+          <div class="slot-actions">
+            <a class="workspace-user-edit" href="/timeslots?mode=edit&amp;slot={{ slot.id | urlencode }}" aria-label="Edit {{ day }} {{ display_time(slot.start_minute) }}" data-slot-navigation>Edit</a>
+            <a class="workspace-user-edit slot-delete-link" href="/timeslots?mode=delete&amp;slot={{ slot.id | urlencode }}" aria-label="Delete {{ day }} {{ display_time(slot.start_minute) }}" data-slot-navigation>Delete</a>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No slots</p>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+
+{% block workspace_scripts %}
+<script src="/assets/js/timeslots.js" defer></script>
+{% endblock %}

@@ -1,6 +1,6 @@
 import json
 
-DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
+from services.time_slots import DAYS, format_slot_time
 ACTIVITY_SQL = """
 SELECT e.rowid AS sequence, e.actor, e.event, e.reason, e.timestamp, c.name AS course, t.round
 FROM audit_events e LEFT JOIN scheduling_transactions t ON t.id = e.transaction_id
@@ -19,18 +19,25 @@ class TimetableService:
             existing = db.execute(
                 """SELECT EXISTS(SELECT 1 FROM courses UNION ALL SELECT 1 FROM lecturers WHERE user_id IS NULL
                                  UNION ALL SELECT 1 FROM rooms UNION ALL SELECT 1 FROM cohorts
-                                 UNION ALL SELECT 1 FROM slots UNION ALL SELECT 1 FROM equipment)"""
+                                 UNION ALL SELECT 1 FROM equipment)"""
             ).fetchone()[0]
             if existing:
                 return "The sample data can only be loaded into an empty timetable."
 
-            slots = [
-                (f"{day[:3].upper()}{minute // 60:02d}", weekday, minute, minute + 60)
-                for weekday, day in enumerate(DAYS, 1)
-                for minute in (540, 600, 660, 840)
-            ]
-            db.executemany("INSERT INTO slots VALUES (?, ?, ?, ?)", slots)
-            db.executemany("INSERT INTO cohorts VALUES (?, ?)", (("G1", "Cohort 1"), ("G2", "Cohort 2")))
+            if not db.execute("SELECT 1 FROM slots LIMIT 1").fetchone():
+                slots = [
+                    (f"{day[:3].upper()}{minute // 60:02d}", weekday, minute, minute + 60)
+                    for weekday, day in enumerate(DAYS, 1)
+                    for minute in (540, 600, 660, 840)
+                ]
+                db.executemany("INSERT INTO slots (id, weekday, start_minute, end_minute) VALUES (?, ?, ?, ?)", slots)
+            available_slots = {row["id"] for row in db.execute("SELECT id FROM slots WHERE enabled = 1")}
+            if not available_slots:
+                return "Add a time slot before loading sample courses."
+            db.executemany(
+                "INSERT INTO cohorts VALUES (?, ?)",
+                (("G1", "Software Engineering"), ("G2", "Data & Distributed Systems")),
+            )
             db.executemany(
                 "INSERT INTO rooms (id, name, capacity) VALUES (?, ?, ?)",
                 (("R1", "Room 101", 40), ("R2", "Room 202", 45), ("R3", "Room 303", 65)),
@@ -56,10 +63,11 @@ class TimetableService:
                 )
                 db.execute("INSERT INTO sessions (id, course_id) VALUES (?, ?)", (session, course))
                 db.execute("INSERT INTO course_equipment VALUES (?, ?)", (course, "projector"))
-                db.execute("INSERT INTO course_preferences VALUES (?, ?, 2)", (course, preferred_slot))
+                if preferred_slot in available_slots:
+                    db.execute("INSERT INTO course_preferences VALUES (?, ?, 2)", (course, preferred_slot))
                 db.executemany(
                     "INSERT INTO lecturer_availability (lecturer_id, slot_id, allowed, preference) VALUES (?, ?, 1, ?)",
-                    [(lecturer, slot[0], 2 if slot[0] == preferred_slot else 1) for slot in slots],
+                    [(lecturer, slot_id, 2 if slot_id == preferred_slot else 1) for slot_id in sorted(available_slots)],
                 )
             db.execute("INSERT INTO course_equipment VALUES ('C4', 'computers')")
         return None
@@ -74,7 +82,8 @@ class TimetableService:
                    JOIN rooms r ON r.id = a.room_id JOIN cohorts g ON g.id = a.cohort_id
                    JOIN slots s ON s.id = a.slot_id
                    JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
-                   WHERE a.state = 'PUBLISHED' AND r.operational = 1 AND (? = '' OR a.cohort_id = ?)
+                   WHERE a.state = 'PUBLISHED' AND r.operational = 1 AND s.enabled = 1
+                     AND (? = '' OR a.cohort_id = ?)
                      AND la.allowed = 1
                      AND (? = '' OR l.id = ?)
                    ORDER BY s.weekday, s.start_minute, r.name""",
@@ -83,13 +92,23 @@ class TimetableService:
             context = {
                 "timetable": [
                     {**dict(row), "day": DAYS[row["weekday"] - 1],
-                     "time": f"{self.format_time(row['start_minute'])}–{self.format_time(row['end_minute'])}"}
+                     "time": f"{format_slot_time(row['start_minute'])}–{format_slot_time(row['end_minute'])}"}
                     for row in timetable
                 ],
                 "cohorts": db.execute("SELECT id, name FROM cohorts ORDER BY name").fetchall(),
                 "cohort_id": cohort_id,
                 "lecturer_id": lecturer_id,
                 "weekdays": DAYS,
+                "timetable_periods": [
+                    {
+                        "start": row["start_minute"],
+                        "end": row["end_minute"],
+                        "label": f"{format_slot_time(row['start_minute'])}–{format_slot_time(row['end_minute'])}",
+                    }
+                    for row in db.execute(
+                        "SELECT DISTINCT start_minute, end_minute FROM slots WHERE enabled = 1 ORDER BY start_minute, end_minute"
+                    )
+                ],
                 "timetable_lecturers": db.execute(
                     """SELECT id, name FROM lecturers l
                        WHERE EXISTS (SELECT 1 FROM assignments a WHERE a.lecturer_id = l.id AND a.state = 'PUBLISHED')
@@ -120,7 +139,12 @@ class TimetableService:
                         """SELECT c.id, c.name, l.name AS lecturer FROM courses c
                            JOIN lecturers l ON l.id = c.lecturer_id ORDER BY c.name"""
                     ).fetchall(),
-                    slots=db.execute("SELECT id FROM slots ORDER BY weekday, start_minute").fetchall(),
+                    slots=[
+                        {"id": row["id"], "label": f"{DAYS[row['weekday'] - 1]} {format_slot_time(row['start_minute'])}"}
+                        for row in db.execute(
+                            "SELECT id, weekday, start_minute FROM slots WHERE enabled = 1 ORDER BY weekday, start_minute"
+                        )
+                    ],
                     unresolved=[{**dict(row), "reasons": json.loads(row["reasons"])} for row in unresolved],
                     trace=db.execute(ACTIVITY_SQL, (None, None)).fetchall(),
                 )
@@ -142,8 +166,3 @@ class TimetableService:
                    LEFT JOIN courses c ON c.id = s.course_id"""
             )
         }
-
-    @staticmethod
-    def format_time(minutes):
-        hours, minutes = divmod(minutes, 60)
-        return f"{hours:02d}:{minutes:02d}"

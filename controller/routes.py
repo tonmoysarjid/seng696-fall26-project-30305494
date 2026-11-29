@@ -1,5 +1,6 @@
 from controller.agents import AgentsController
 from controller.auth import AuthController
+from controller.configuration import ConfigurationController
 from controller.dashboard import DashboardController
 from services.auth import AuthService
 
@@ -12,6 +13,7 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     controller = AuthController(auth)
     agent_directory = AgentsController(agents, timetable)
     dashboard = DashboardController(timetable, coordinator, agent_directory)
+    configuration = ConfigurationController(timetable.database, coordinator)
     web_app.app.middlewares.append(controller.protect_browser_routes)
     web_app.add_get("/", agent_directory.cover, "timetabling_home.html")
     web_app.add_get("/login", controller.login_page, LOGIN_TEMPLATE)
@@ -19,6 +21,9 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     web_app.add_get("/dashboard", dashboard.page, "timetabling_dashboard.html")
     web_app.add_post("/dashboard", dashboard.update, "timetabling_dashboard.html")
     web_app.add_get("/dashboard/agents", dashboard.agents, None)
+    for path in ("/timeslots", "/configure"):
+        web_app.add_get(path, configuration.page, "timetabling_timeslots.html")
+        web_app.add_post(path, configuration.update, "timetabling_timeslots.html")
     web_app.add_get("/agents", agent_directory.page, "timetabling_agents.html")
     web_app.add_get("/agents/", agent_directory.page, "timetabling_agents.html")
     web_app.add_get("/agents/activity", agent_directory.activity, None)
