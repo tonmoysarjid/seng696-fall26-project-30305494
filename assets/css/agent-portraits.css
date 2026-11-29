@@ -56,6 +56,23 @@
 :is(.is-running, .agent-preview).agent-a3 .agent-robot { animation-delay: -1.3s; }
 :is(.is-running, .agent-preview).agent-a4 .agent-robot { animation-delay: -1.95s; }
 :is(.is-running, .agent-preview) .agent-face i { animation: agent-blink 4.5s ease-in-out infinite; }
+[data-overview-agent][data-state="ready"] .agent-robot {
+  animation: agent-sway var(--agent-sway-duration, 5s) ease-in-out var(--agent-eye-delay, 0s) infinite;
+}
+[data-overview-agent][data-state="working"] .agent-robot {
+  animation:
+    agent-sway var(--agent-sway-duration, 5s) ease-in-out var(--agent-eye-delay, 0s) infinite,
+    agent-float 3.2s ease-in-out var(--agent-eye-delay, 0s) infinite;
+}
+[data-overview-agent]:is([data-state="ready"], [data-state="working"]) .agent-face i {
+  animation:
+    agent-blink 4.5s ease-in-out var(--agent-eye-delay, 0s) infinite,
+    agent-glance 5.8s ease-in-out var(--agent-eye-delay, 0s) infinite;
+}
+
+[data-overview-agent].agent-a2 { --agent-eye-delay: -1.1s; --agent-sway-duration: 5.6s; }
+[data-overview-agent].agent-a3 { --agent-eye-delay: -2.3s; --agent-sway-duration: 6.1s; }
+[data-overview-agent].agent-a4 { --agent-eye-delay: -3.4s; --agent-sway-duration: 5.35s; }
 .agent-card:not(.is-running) .agent-portrait { filter: grayscale(1); }
 
 @keyframes agent-float {
@@ -63,13 +80,28 @@
   50% { transform: translateY(-.5rem); }
 }
 
+@keyframes agent-sway {
+  0%, 50%, 100% { translate: 0; }
+  25% { translate: -.42rem; }
+  75% { translate: .42rem; }
+}
+
 @keyframes agent-blink {
   0%, 90%, 100% { transform: scaleY(1); }
   94% { transform: scaleY(.12); }
 }
 
+@keyframes agent-glance {
+  0%, 12%, 47%, 58%, 93%, 100% { translate: 0 0; }
+  23%, 35% { translate: -.32rem -.07rem; }
+  69%, 82% { translate: .32rem .06rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  :is(.is-running, .agent-preview) .agent-robot, :is(.is-running, .agent-preview) .agent-face i { animation: none; }
+  :is(.is-running, .agent-preview) .agent-robot,
+  :is(.is-running, .agent-preview) .agent-face i,
+  [data-overview-agent]:is([data-state="ready"], [data-state="working"]) .agent-robot,
+  [data-overview-agent]:is([data-state="ready"], [data-state="working"]) .agent-face i { animation: none; }
 }
 
 /* Course Agent. A blue reading visor and two-page crest. */
