@@ -28,6 +28,12 @@ class DashboardController:
             error = self.timetable.load_demo()
         elif action == "schedule":
             error = await self.coordinator.schedule()
+        elif action == "assign_lecturer" and all(
+            isinstance(form.get(key), str) and form[key] for key in ("course_id", "lecturer_id")
+        ):
+            error = await self.coordinator.schedule(
+                lecturer_assignment=(form["course_id"], form["lecturer_id"])
+            )
         elif action == "close_room" and isinstance(form.get("room_id"), str) and form["room_id"]:
             error = await self.coordinator.schedule(close_room=form["room_id"])
         elif action == "withdraw" and all(isinstance(form.get(key), str) and form[key] for key in ("lecturer_id", "slot_id")):
@@ -44,7 +50,7 @@ class DashboardController:
     def context(self, request, error=None):
         user = request["signed_in_user"]
         manager = user["role"] in MANAGERS
-        context = self.timetable.dashboard(request.query.get("cohort", ""), manager)
+        context = self.timetable.dashboard(request.query.get("cohort", ""), manager, request.query.get("lecturer", ""))
         return {
             **context, "user": user, "manager": manager, "error": error,
             "agent_names": self.agent_directory.names,

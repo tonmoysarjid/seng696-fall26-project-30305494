@@ -17,7 +17,7 @@ class TimetableService:
     def load_demo(self):
         with self.database.transaction() as db:
             existing = db.execute(
-                """SELECT EXISTS(SELECT 1 FROM courses UNION ALL SELECT 1 FROM lecturers
+                """SELECT EXISTS(SELECT 1 FROM courses UNION ALL SELECT 1 FROM lecturers WHERE user_id IS NULL
                                  UNION ALL SELECT 1 FROM rooms UNION ALL SELECT 1 FROM cohorts
                                  UNION ALL SELECT 1 FROM slots UNION ALL SELECT 1 FROM equipment)"""
             ).fetchone()[0]
@@ -64,7 +64,7 @@ class TimetableService:
             db.execute("INSERT INTO course_equipment VALUES ('C4', 'computers')")
         return None
 
-    def dashboard(self, cohort_id, manager):
+    def dashboard(self, cohort_id, manager, lecturer_id=""):
         with self.database.transaction(write=False) as db:
             timetable = db.execute(
                 """SELECT c.name AS course, l.name AS lecturer, r.name AS room, g.name AS cohort,
@@ -76,8 +76,9 @@ class TimetableService:
                    JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
                    WHERE a.state = 'PUBLISHED' AND r.operational = 1 AND (? = '' OR a.cohort_id = ?)
                      AND la.allowed = 1
+                     AND (? = '' OR l.id = ?)
                    ORDER BY s.weekday, s.start_minute, r.name""",
-                (cohort_id, cohort_id),
+                (cohort_id, cohort_id, lecturer_id, lecturer_id),
             ).fetchall()
             context = {
                 "timetable": [
@@ -87,6 +88,15 @@ class TimetableService:
                 ],
                 "cohorts": db.execute("SELECT id, name FROM cohorts ORDER BY name").fetchall(),
                 "cohort_id": cohort_id,
+                "lecturer_id": lecturer_id,
+                "weekdays": DAYS,
+                "timetable_lecturers": db.execute(
+                    """SELECT id, name FROM lecturers l
+                       WHERE EXISTS (SELECT 1 FROM assignments a WHERE a.lecturer_id = l.id AND a.state = 'PUBLISHED')
+                          OR (? AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id AND u.active = 1))
+                       ORDER BY name COLLATE NOCASE, id""",
+                    (manager,),
+                ).fetchall(),
             }
             if manager:
                 unresolved = db.execute(
@@ -102,6 +112,14 @@ class TimetableService:
                     publication=db.execute("SELECT max(version) FROM publications").fetchone()[0],
                     rooms=db.execute("SELECT id, name FROM rooms WHERE operational = 1 ORDER BY name").fetchall(),
                     lecturers=db.execute("SELECT id, name FROM lecturers ORDER BY name").fetchall(),
+                    account_lecturers=db.execute(
+                        """SELECT l.id, l.name FROM lecturers l JOIN users u ON u.id = l.user_id
+                           WHERE u.role = 'LECTURER' AND u.active = 1 ORDER BY l.name COLLATE NOCASE, l.id"""
+                    ).fetchall(),
+                    courses=db.execute(
+                        """SELECT c.id, c.name, l.name AS lecturer FROM courses c
+                           JOIN lecturers l ON l.id = c.lecturer_id ORDER BY c.name"""
+                    ).fetchall(),
                     slots=db.execute("SELECT id FROM slots ORDER BY weekday, start_minute").fetchall(),
                     unresolved=[{**dict(row), "reasons": json.loads(row["reasons"])} for row in unresolved],
                     trace=db.execute(ACTIVITY_SQL, (None, None)).fetchall(),

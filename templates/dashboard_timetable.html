@@ -1,0 +1,70 @@
+<section id="timetable" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="timetable-heading">
+  <div class="panel-title">
+    <div>
+      <h2 id="timetable-heading">Published timetable</h2>
+      {% if manager and publication %}<p>Publication {{ publication }} · {{ timetable | length }} {{ "class" if timetable | length == 1 else "classes" }} shown</p>{% endif %}
+    </div>
+    {% if timetable %}
+    <div class="timetable-view-switch" aria-label="Timetable view" hidden>
+      <button type="button" data-timetable-view="week" aria-pressed="true">Week</button>
+      <button type="button" data-timetable-view="list" aria-pressed="false">List</button>
+    </div>
+    {% endif %}
+  </div>
+  {% if cohorts or timetable_lecturers %}
+  <form class="cohort-filter" method="get" action="/dashboard#timetable">
+    {% if cohorts %}
+    <label for="cohort">Cohort</label>
+    <select id="cohort" name="cohort">
+      <option value="">All cohorts</option>
+      {% for cohort in cohorts %}
+      <option value="{{ cohort.id }}"{% if cohort.id == cohort_id %} selected{% endif %}>{{ cohort.name }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    {% if timetable_lecturers %}
+    <label for="timetable-lecturer">Lecturer</label>
+    <select id="timetable-lecturer" name="lecturer">
+      <option value="">All lecturers</option>
+      {% for lecturer in timetable_lecturers %}
+      <option value="{{ lecturer.id }}"{% if lecturer.id == lecturer_id %} selected{% endif %}>{{ lecturer.name }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit">Show timetable</button>
+  </form>
+  {% endif %}
+  {% if timetable %}
+  <div class="timetable-week" data-timetable-layout="week">
+    {% for day in weekdays %}
+    {% set classes = timetable | selectattr("weekday", "equalto", loop.index) | list %}
+    <section class="timetable-day" aria-label="{{ day }}">
+      <h3>{{ day }}</h3>
+      {% for row in classes %}
+      <article class="timetable-class">
+        <span class="timetable-time">{{ row.time }}</span>
+        <strong>{{ row.course }}</strong>
+        <span>{{ row.lecturer }}</span>
+        <span>{{ row.room }} · {{ row.cohort }}</span>
+      </article>
+      {% else %}
+      <p>No classes</p>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  <div class="table-scroll" data-timetable-layout="list" hidden>
+    <table>
+      <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Cohort</th><th>Lecturer</th><th>Room</th></tr></thead>
+      <tbody>
+        {% for row in timetable %}
+        <tr><td>{{ row.day }}</td><td>{{ row.time }}</td><td>{{ row.course }}</td><td>{{ row.cohort }}</td><td>{{ row.lecturer }}</td><td>{{ row.room }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>{% if cohort_id or lecturer_id %}No published classes match these filters.{% else %}No published classes yet.{% endif %}</p>
+  {% endif %}
+</section>
+

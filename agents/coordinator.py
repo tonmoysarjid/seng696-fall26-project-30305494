@@ -26,13 +26,13 @@ class CoordinatorAgent(MessageAgent):
         except TimeoutError:
             return {"error": "REPLY_TIMEOUT"}
 
-    async def schedule(self, close_room=None, withdraw=None):
+    async def schedule(self, close_room=None, withdraw=None, lecturer_assignment=None):
         async with self.scheduling:
-            action = "repair" if close_room is not None or withdraw is not None else "schedule"
+            action = "repair" if any(option is not None for option in (close_room, withdraw, lecturer_assignment)) else "schedule"
             with self.track_activity(action):
-                return await self.run_schedule(close_room, withdraw)
+                return await self.run_schedule(close_room, withdraw, lecturer_assignment)
 
-    async def run_schedule(self, close_room, withdraw):
+    async def run_schedule(self, close_room, withdraw, lecturer_assignment):
         await self.recover()
         if close_room is not None:
             response = await self.call(RESOURCES[1], "close", {"room_id": close_room})
@@ -43,6 +43,10 @@ class CoordinatorAgent(MessageAgent):
             if response.get("error"):
                 return response["error"]
         with self.database.transaction() as db:
+            if lecturer_assignment is not None:
+                error = self.assign_lecturer(db, *lecturer_assignment)
+                if error:
+                    return error
             epoch = db.execute("INSERT INTO scheduling_epochs DEFAULT VALUES").lastrowid
             affected = self.invalidate_disruptions(db, epoch)
             sessions = db.execute(
@@ -65,6 +69,24 @@ class CoordinatorAgent(MessageAgent):
             if reply.get("candidates"):
                 reply = await self.call(COURSE, "rank", {"session_id": session_id})
             await self.schedule_session(epoch, session_id, reply)
+        return None
+
+    @staticmethod
+    def assign_lecturer(db, course_id, lecturer_id):
+        course = db.execute("SELECT lecturer_id FROM courses WHERE id = ?", (course_id,)).fetchone()
+        if course is None:
+            return "Choose an existing course."
+        lecturer = db.execute(
+            """SELECT l.id FROM lecturers l JOIN users u ON u.id = l.user_id
+               WHERE l.id = ? AND u.role = 'LECTURER' AND u.active = 1""",
+            (lecturer_id,),
+        ).fetchone()
+        if lecturer is None:
+            return "Choose an active lecturer account."
+        if course["lecturer_id"] != lecturer_id:
+            db.execute(
+                "UPDATE courses SET lecturer_id = ?, version = version + 1 WHERE id = ?", (lecturer_id, course_id)
+            )
         return None
 
     async def schedule_session(self, epoch, session_id, reply):
@@ -210,12 +232,14 @@ class CoordinatorAgent(MessageAgent):
 
     def invalidate_disruptions(self, db, epoch):
         affected = db.execute(
-            """SELECT a.*, CASE WHEN r.operational = 0 THEN 'ROOM_CLOSED'
+            """SELECT a.*, CASE WHEN c.lecturer_id <> a.lecturer_id THEN 'LECTURER_REASSIGNED'
+                                WHEN r.operational = 0 THEN 'ROOM_CLOSED'
                                 ELSE 'LECTURER_UNAVAILABLE' END AS reason
                FROM assignments a JOIN rooms r ON r.id = a.room_id
+               JOIN sessions s ON s.id = a.session_id JOIN courses c ON c.id = s.course_id
                LEFT JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
                WHERE a.state IN ('COMMITTED', 'PUBLISHED')
-                 AND (r.operational = 0 OR coalesce(la.allowed, 0) = 0)"""
+                 AND (c.lecturer_id <> a.lecturer_id OR r.operational = 0 OR coalesce(la.allowed, 0) = 0)"""
         ).fetchall()
         for assignment in affected:
             transaction_id = assignment["transaction_id"]

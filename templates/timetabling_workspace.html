@@ -53,7 +53,7 @@
       </form>
     </div>
   </header>
-  <div class="workspace-content"{% if not workspace_page %} data-default-panel="{{ 'scheduling' if error and workspace_manager else 'timetable' if cohort_id else 'overview' }}"{% endif %}>
+  <div class="workspace-content"{% if not workspace_page %} data-default-panel="{{ 'scheduling' if error and workspace_manager else 'timetable' if cohort_id or lecturer_id else 'overview' }}"{% endif %}>
     {% block workspace_content %}{% endblock %}
   </div>
 </div>

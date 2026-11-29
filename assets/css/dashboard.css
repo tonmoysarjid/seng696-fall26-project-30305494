@@ -253,3 +253,86 @@
 }
 .workspace-user-edit:hover { background: #e2f2ed; }
 .workspace-password-reset { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #dce4eb; }
+
+.scheduling-lecturers { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #dce4eb; }
+.scheduling-lecturers h3 { margin: 0 0 .75rem; }
+.scheduling-lecturers select { width: min(100%, 26rem); }
+.scheduling-lecturers p { margin: 0 0 .75rem; color: #4c6273; }
+
+.panel-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.panel-title h2 { margin: 0; }
+.panel-title p { margin: .4rem 0 0; color: #4c6273; max-width: 64ch; }
+.scheduling-run-status { margin: .85rem 0 0; padding: .55rem .75rem; background: #eff8f6; border-radius: .45rem; color: #20554c; }
+[data-agent-job] button:disabled { opacity: .65; cursor: progress; }
+
+.scheduling-workflow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .7rem;
+  margin: 1rem 0 1.25rem;
+}
+
+.workflow-agent {
+  min-width: 0;
+  padding: .65rem;
+  border: 1px solid #cfd9e2;
+  border-top: 3px solid var(--agent-ink);
+  border-radius: .65rem;
+  background: #fff;
+}
+.workflow-agent .agent-portrait { height: 4rem; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.workflow-agent .agent-robot { scale: .72; }
+.workflow-agent h3 { margin: .55rem 0 .1rem; font-size: .9rem; overflow-wrap: anywhere; }
+.workflow-agent p { margin: 0; }
+.workflow-agent[data-state="ready"] .agent-status { color: #17665a; }
+.workflow-agent[data-state="stopped"] .agent-portrait { filter: grayscale(1); }
+.workflow-agent[data-state="working"], .workflow-agent.has-new-activity { box-shadow: 0 0 0 2px var(--agent-ink); }
+.workflow-latest { padding-top: .25rem; color: #4c6273; font-size: .78rem; }
+
+#scheduling .dashboard-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); align-items: start; }
+#scheduling .dashboard-actions form { border: 1px solid #dce4eb; border-radius: .6rem; padding: .9rem; }
+#scheduling .dashboard-actions select { width: 100%; }
+
+.timetable-view-switch {
+  display: flex;
+  gap: .25rem;
+  padding: .2rem;
+  border: 1px solid #cfd9e2;
+  border-radius: .6rem;
+  background: #f4f7f9;
+}
+.timetable-view-switch[hidden], .timetable-week[hidden] { display: none; }
+.timetable-view-switch button { padding: .35rem .65rem; color: #13695c; background: transparent; border-color: transparent; }
+.timetable-view-switch button[aria-pressed="true"] { background: #13695c; color: #fff; }
+#timetable .cohort-filter { margin-top: 1rem; }
+.timetable-week {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .55rem;
+  margin-top: .75rem;
+}
+.timetable-day {
+  min-width: 0;
+  padding: .55rem;
+  border: 1px solid #dce4eb;
+  border-radius: .55rem;
+  background: #f4f7f9;
+}
+.timetable-day h3 { margin: 0 0 .45rem; font-size: .875rem; }
+.timetable-day > p { margin: 0; color: #4c6273; font-size: .8rem; }
+.timetable-class {
+  display: grid;
+  gap: .2rem;
+  margin-top: .45rem;
+  padding: .55rem;
+  border-left: .2rem solid #3f9987;
+  border-radius: .3rem;
+  background: #fff;
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.timetable-class span { color: #4c6273; }
+.timetable-class .timetable-time { color: #17665a; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 70rem) { .timetable-week { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); } }
+@media (max-width: 48rem) { .scheduling-workflow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

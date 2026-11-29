@@ -1,0 +1,89 @@
+{% if manager %}
+<section id="scheduling" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="scheduling-heading">
+  <div class="panel-title">
+    <div>
+      <h2 id="scheduling-heading">Agent scheduling</h2>
+      <p>The Course Agent proposes a slot. The Lecturer and Room agents check it independently, then the Coordinator confirms or rejects it.</p>
+    </div>
+    {% if session_count %}
+    <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
+      <input type="hidden" name="action" value="schedule">
+      <button type="submit">Run scheduling</button>
+    </form>
+    {% endif %}
+  </div>
+  <p id="scheduling-run-status" class="scheduling-run-status" role="status" hidden></p>
+  <div class="scheduling-workflow" aria-label="Live agent status">
+    {% for agent in agent_overview %}
+    <article class="workflow-agent agent-{{ agent.id | lower }}{% if agent.state == 'working' %} is-running{% endif %}" data-workflow-agent="{{ agent.id }}" data-state="{{ agent.state }}" data-sequence="{{ agent.sequence or '' }}">
+      {% include "agent_portrait.html" %}
+      <h3>{{ agent.name }}</h3>
+      <p class="agent-status">{{ agent.status }}</p>
+      <p class="workflow-latest" data-agent-latest>{{ agent.latest }}</p>
+    </article>
+    {% endfor %}
+  </div>
+  <div id="scheduling-controls">
+  {% if session_count %}
+  <div class="dashboard-actions">
+    {% if rooms %}
+    <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
+      <label for="room">Report a room closure and repair its classes</label>
+      <select id="room" name="room_id" required>
+        <option value="">Choose a room</option>
+        {% for room in rooms %}<option value="{{ room.id }}">{{ room.name }}</option>{% endfor %}
+      </select>
+      <button type="submit" name="action" value="close_room">Close room and repair</button>
+    </form>
+    {% endif %}
+    {% if lecturers and slots %}
+    <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
+      <label for="lecturer">Report lecturer unavailability</label>
+      <select id="lecturer" name="lecturer_id" required>
+        <option value="">Choose a lecturer</option>
+        {% for lecturer in lecturers %}<option value="{{ lecturer.id }}">{{ lecturer.name }}</option>{% endfor %}
+      </select>
+      <label for="slot">Unavailable time slot</label>
+      <select id="slot" name="slot_id" required>
+        <option value="">Choose a slot</option>
+        {% for slot in slots %}<option value="{{ slot.id }}">{{ slot.id }}</option>{% endfor %}
+      </select>
+      <button type="submit" name="action" value="withdraw">Mark unavailable and repair</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <p>Load five sample courses to try scheduling.</p>
+  <form method="post" action="/dashboard">
+    <button type="submit" name="action" value="seed">Load sample data</button>
+  </form>
+  {% endif %}
+  <section class="scheduling-lecturers" aria-labelledby="lecturer-accounts-title">
+    <h3 id="lecturer-accounts-title">Lecturer accounts</h3>
+    {% if account_lecturers %}
+    {% if courses %}
+    <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
+      <label for="assignment-course">Course</label>
+      <select id="assignment-course" name="course_id" required>
+        <option value="">Choose a course</option>
+        {% for course in courses %}<option value="{{ course.id }}">{{ course.name }} · {{ course.lecturer }}</option>{% endfor %}
+      </select>
+      <label for="assignment-lecturer">New lecturer</label>
+      <select id="assignment-lecturer" name="lecturer_id" required>
+        <option value="">Choose a lecturer account</option>
+        {% for lecturer in account_lecturers %}<option value="{{ lecturer.id }}">{{ lecturer.name }}</option>{% endfor %}
+      </select>
+      <p>New lecturer accounts start available in all timetable slots. Use the unavailability form to block specific slots.</p>
+      <button type="submit" name="action" value="assign_lecturer">Assign lecturer and run scheduling</button>
+    </form>
+    {% else %}
+    <p>{{ account_lecturers | map(attribute="name") | join(", ") }}</p>
+    {% endif %}
+    {% else %}
+    <p>No active lecturer accounts. A superadmin can add them from Users.</p>
+    {% endif %}
+  </section>
+  </div>
+</section>
+{% endif %}
+
