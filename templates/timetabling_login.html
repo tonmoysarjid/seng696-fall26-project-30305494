@@ -3,6 +3,7 @@
 {% block title %}Sign in{% endblock %}
 {% block page_class %}login-page{% endblock %}
 {% block styles %}
+<link rel="stylesheet" href="/assets/css/agent-portraits.css">
 <link rel="stylesheet" href="/assets/css/access.css">
 {% endblock %}
 
@@ -10,17 +11,46 @@
 <header class="login-banner">
   <a href="/">University Timetabling</a>
 </header>
-<section class="login-form" aria-labelledby="login-title">
-  <h1 id="login-title">Sign in</h1>
-  {% if error %}
-  <p id="login-status" role="alert">{{ error }}</p>
-  {% endif %}
-  <form method="post" action="/login">
-    <label for="username">Username or email</label>
-    <input id="username" name="username" autocomplete="username" maxlength="254" required>
-    <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <button type="submit">Sign in</button>
-  </form>
-</section>
+<div class="login-layout">
+  <section class="login-form" aria-labelledby="login-title">
+    <h1 id="login-title">Sign in</h1>
+    {% if error %}
+    <p id="login-status" role="alert">{{ error }}</p>
+    {% endif %}
+    <form method="post" action="/login" id="sign-in-form">
+      <label for="username">Username or email</label>
+      <input id="username" name="username" autocomplete="username" maxlength="254" required>
+      <label for="password">Password</label>
+      <div class="login-password">
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="button" id="password-visibility" aria-controls="password" aria-label="Show password" aria-pressed="false" title="Show password" hidden>
+          <span class="password-eye" aria-hidden="true"></span>
+        </button>
+      </div>
+      <button type="submit" id="sign-in-button">Sign in</button>
+      <p id="sign-in-progress" class="login-progress" role="status"></p>
+    </form>
+  </section>
+
+  <section class="login-agents" aria-labelledby="login-agents-title">
+    <h2 id="login-agents-title">Meet the scheduling agents</h2>
+    <div class="login-agent-list">
+      {% for name, description in (
+          ("Course Agent", "Ranks possible time slots and proposes class assignments."),
+          ("Lecturer Agent", "Checks lecturer availability and reserves teaching time."),
+          ("Room Agent", "Checks room capacity, equipment, and bookings."),
+          ("Timetable Coordinator", "Checks cohort conflicts and publishes confirmed classes.")
+      ) %}
+      <details name="login-agent" class="login-agent agent-preview agent-a{{ loop.index }}"{% if loop.first %} open{% endif %}>
+        <summary>
+          {% include "agent_portrait.html" %}
+          <span>{{ name }}</span>
+        </summary>
+        <p>{{ description }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+<script src="/assets/js/login.js" defer></script>
 {% endblock %}

@@ -5,7 +5,7 @@ from pathlib import Path
 
 Parameters = Sequence[object] | Mapping[str, object]
 TABLES_DIR = Path(__file__).resolve().parents[1] / "databases" / "tables"
-SCHEMA_FILES = ("timetabling.sql", "user.sql", "user_roles.sql")
+SCHEMA_FILES = ("timetabling.sql", "user.sql", "user_roles.sql", "user_names.sql")
 
 
 class DatabaseService:

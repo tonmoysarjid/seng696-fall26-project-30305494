@@ -1,0 +1,9 @@
+{% extends "timetabling_workspace.html" %}
+{% set workspace_page = "users" %}
+{% set workspace_title = "Add a user" %}
+{% set workspace_target = "user-creation" %}
+
+{% block title %}Add a user{% endblock %}
+{% block workspace_content %}
+{% include "user_form.html" %}
+{% endblock %}

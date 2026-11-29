@@ -65,7 +65,7 @@
 .landing-agent-team .agent-team li > span:last-child { color: #e1eef5; font-size: .8rem; }
 
 .login-page main {
-  width: min(calc(100% - 2rem), 28rem);
+  width: min(calc(100% - 2rem), 58rem);
   margin-block: 2rem;
   overflow: hidden;
   border: 1px solid #cfd9e2;
@@ -84,7 +84,7 @@
 .login-banner a:hover { text-decoration: underline; }
 .login-form { padding: clamp(1.25rem, 5vw, 2.25rem); }
 .login-form h1 { margin: 0 0 1.25rem; line-height: 1.15; }
-.login-form button { width: 100%; font-weight: 700; }
+.login-form button[type=submit] { width: 100%; font-weight: 700; }
 #login-status { margin: 0 0 1rem; font-size: .875rem; }
 
 @media (max-width: 42rem) {
@@ -109,3 +109,107 @@
 }
 .landing-roles dt { font-weight: 750; color: var(--agent-ink); }
 .landing-roles dd { margin: .35rem 0 0; color: #4c6273; font-size: .9rem; }
+
+.login-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.login-form { align-self: center; }
+.login-form button[type=submit]:disabled { opacity: .65; cursor: progress; }
+.login-password { position: relative; margin-bottom: 1rem; }
+.login-password input { min-height: 3rem; margin: 0; padding-inline-end: 3.45rem; }
+.login-password button {
+  position: absolute;
+  inset-block: .125rem;
+  inset-inline-end: .125rem;
+  width: 2.75rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: #13695c;
+  transition: background-color .18s ease, color .18s ease;
+}
+
+.login-password button:hover { background: #e3f2ef; }
+.login-password button[aria-pressed="true"] { background: #d5ece6; color: #104f45; }
+.password-eye {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.password-eye::before {
+  content: "";
+  box-sizing: border-box;
+  width: .95rem;
+  height: .95rem;
+  border: 2px solid currentColor;
+  border-radius: 72% 14%;
+  background: radial-gradient(circle, currentColor 0 .15rem, transparent .17rem);
+  transform: rotate(45deg);
+  transition: transform .2s ease;
+}
+
+.password-eye::after {
+  content: "";
+  position: absolute;
+  width: 1.3rem;
+  height: 2px;
+  border-radius: 1rem;
+  background: currentColor;
+  box-shadow: 0 1.5px #f4f7f9;
+  transform: rotate(-45deg);
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.login-password button[aria-pressed="true"] .password-eye::before { transform: rotate(45deg) scale(1.15); }
+.login-password button[aria-pressed="true"] .password-eye::after { opacity: 0; transform: rotate(-45deg) scaleX(0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .login-password button, .password-eye::before, .password-eye::after { transition: none; }
+}
+
+.login-layout :focus-visible { outline: 2px solid #137c6b; outline-offset: 2px; }
+.login-progress { margin: .65rem 0 0; color: #4c6273; font-size: .875rem; }
+.login-progress:empty { margin: 0; }
+
+.login-agents {
+  padding: clamp(1.25rem, 5vw, 2.25rem);
+  border-inline-start: 1px solid #d6e4eb;
+  background: linear-gradient(145deg, #f1f8fa, #e5edf5);
+}
+
+.login-agents h2 { margin: 0 0 .85rem; font-size: 1.1rem; }
+.login-agent-list { display: grid; gap: .45rem; }
+.login-agent {
+  padding: .4rem .55rem;
+  border: 1px solid #d6e4eb;
+  border-radius: .65rem;
+  background: #fff;
+}
+.login-agent[open] { border-color: var(--agent-ink); }
+.login-agent summary {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem;
+  color: var(--agent-ink);
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 700;
+  list-style: none;
+}
+.login-agent summary::-webkit-details-marker { display: none; }
+.login-agent summary::after { content: "+"; }
+.login-agent[open] summary::after { content: "−"; }
+.login-agent .agent-portrait { height: 2.25rem; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.login-agent .agent-robot { scale: .34; margin-top: .2rem; }
+.login-agent p { margin: .5rem 0 .25rem; color: #4c6273; font-size: .85rem; }
+
+@media (max-width: 42rem) {
+  .login-layout { grid-template-columns: minmax(0, 1fr); }
+  .login-agents { border-inline-start: 0; border-top: 1px solid #d6e4eb; }
+}

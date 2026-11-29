@@ -10,7 +10,7 @@
 {% block content %}
 {% set workspace_user = user if user is defined else request["signed_in_user"] %}
 {% set workspace_manager = workspace_user.role in ("ADMIN", "SUPERADMIN") %}
-<a class="workspace-skip" href="{{ '#agent-monitor' if workspace_page == 'agents' else '#overview' }}">Skip to content</a>
+<a class="workspace-skip" href="#{{ workspace_target | default('overview') }}">Skip to content</a>
 <aside class="workspace-sidebar" aria-label="Timetabling workspace">
   <a class="workspace-brand" href="/dashboard">University Timetabling</a>
   <nav class="workspace-nav" aria-label="Dashboard">
@@ -23,7 +23,9 @@
     {% endif %}
     {% if workspace_user.role == "SUPERADMIN" %}
     <a href="/agents"{% if workspace_page == "agents" %} aria-current="page"{% endif %}>Live agent monitor</a>
-    <a href="/users">Add a user</a>
+    {% endif %}
+    {% if workspace_manager %}
+    <a href="/users"{% if workspace_page == "users" %} aria-current="page"{% endif %}>Users</a>
     {% endif %}
   </nav>
 </aside>
@@ -32,7 +34,7 @@
   <header class="workspace-topbar" aria-label="Dashboard toolbar">
     <div class="workspace-location">
       <a href="/dashboard">Dashboard</a>
-      <strong id="workspace-panel-name">{{ "Live agent monitor" if workspace_page == "agents" else "Overview" }}</strong>
+      <strong id="workspace-panel-name">{{ workspace_title | default("Overview") }}</strong>
     </div>
     <div class="workspace-account">
       <div class="workspace-identity">
@@ -42,6 +44,10 @@
           <span class="workspace-role">{{ "Superadmin" if workspace_user.role == "SUPERADMIN" else workspace_user.role | title }}</span>
         </div>
       </div>
+      <a class="workspace-account-link" href="/account/password"{% if workspace_page == "password" %} aria-current="page"{% endif %}>
+        <span class="workspace-lock" aria-hidden="true"></span>
+        <span>Change password</span>
+      </a>
       <form method="post" action="/logout">
         <button type="submit">Sign out</button>
       </form>

@@ -37,16 +37,6 @@ button {
 .dashboard-page form { margin-top: 1.5rem; }
 .dashboard-page button { padding-inline: 1rem; }
 
-.users-page main { max-width: 34rem; margin: 2rem auto; padding: 0 1.25rem; }
-.users-page h1 { margin: 1rem 0; }
-
-.users-page form {
-  padding: clamp(1rem, 5vw, 2rem);
-  border: 1px solid #cfd9e2;
-  border-radius: .75rem;
-  background: #fff;
-}
-
 .dashboard-header,
 .dashboard-header nav,
 .dashboard-actions {
