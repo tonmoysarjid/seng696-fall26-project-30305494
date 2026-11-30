@@ -14,13 +14,15 @@ EVENT_LABELS = {
     "CANCEL": "Released a reservation",
 }
 ROLE_SUMMARIES = {
-    "A1": ("Course Representative", "Ranks lecturers, eligible cohorts and feasible slots to propose assignments."),
-    "A2": ("Lecturer Representative", "Checks lecturer availability and reserves teaching time."),
-    "A3": ("Room Representative", "Checks room capacity, equipment, and conflicting bookings."),
+    "A1": ("Course Representative", "Combines lecturer and room options with cohort constraints, then ranks and proposes assignments."),
+    "A2": ("Lecturer Representative", "Maintains lecturer availability, offers free teaching slots and reserves teaching time."),
+    "A3": ("Room Representative", "Offers available rooms that meet capacity and equipment requirements, then reserves them."),
     "A4": ("Timetable Coordinator", "Checks cohort conflicts, records decisions, and publishes confirmed classes."),
 }
 ACTION_LABELS = {
     "rank": "Ranking candidate slots",
+    "lecturer_options": "Finding available lecturers",
+    "room_options": "Finding suitable rooms",
     "propose": "Requesting resource offers",
     "hold": "Checking a reservation",
     "prepare": "Preparing a reservation",
@@ -57,10 +59,13 @@ class AgentsController:
                 "id": actor, "name": agent.display_name, "role": role, "responsibility": responsibility,
                 "state": "working" if action else "ready" if running else "stopped",
                 "status": action or ("Ready" if running else "Stopped"),
+                "last_task": ACTION_LABELS.get(agent.last_action, ""),
+                "action_count": agent.action_count,
                 "latest": self.event_label(event) if event else "No recorded activity",
                 "sequence": event["sequence"] if event else None,
                 "detail": detail,
                 "timestamp": event["timestamp"] if event else "",
+                "local_time": event["local_time"] if event else "",
             })
         return cards
 
@@ -72,12 +77,11 @@ class AgentsController:
         return {
             "agents": [
                 {
-                    "id": agent.participant,
-                    "name": agent.display_name,
+                    **card,
                     "jid": str(agent.jid),
-                    "running": agent.is_alive(),
+                    "running": card["state"] != "stopped",
                 }
-                for agent in self.agents
+                for card, agent in zip(self.overview(show_details=True), self.agents, strict=True)
             ],
             "events": [
                 {

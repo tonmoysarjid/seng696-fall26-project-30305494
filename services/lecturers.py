@@ -16,26 +16,19 @@ class LecturerService:
                    GROUP BY l.id
                    ORDER BY u.active DESC, l.name COLLATE NOCASE, u.email COLLATE NOCASE, l.id"""
             ).fetchall()
-            slot_count = db.execute("SELECT count(*) FROM slots WHERE enabled = 1").fetchone()[0]
-            available, unavailable = defaultdict(list), defaultdict(list)
+            available = defaultdict(lambda: defaultdict(list))
             for slot in db.execute(
-                """SELECT l.id, s.weekday, s.start_minute, s.end_minute, coalesce(a.allowed, 0) AS allowed
+                """SELECT l.id, s.weekday, s.start_minute, s.end_minute
                    FROM lecturers l JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER'
-                   CROSS JOIN slots s
-                   LEFT JOIN lecturer_availability a ON a.lecturer_id = l.id AND a.slot_id = s.id
-                   WHERE s.enabled = 1
+                   JOIN lecturer_availability a ON a.lecturer_id = l.id AND a.allowed = 1
+                   JOIN slots s ON s.id = a.slot_id AND s.enabled = 1
                    ORDER BY s.weekday, s.start_minute"""
             ):
                 day = DAYS[slot["weekday"] - 1]
                 start, end = format_slot_time(slot["start_minute"]), format_slot_time(slot["end_minute"])
-                times = available if slot["allowed"] else unavailable
-                times[slot["id"]].append(f"{day} {start}–{end}")
+                available[slot["id"]][day].append(f"{start}–{end}")
         return [
-            {
-                **dict(lecturer), "slot_count": slot_count,
-                "available": available[lecturer["id"]],
-                "unavailable": unavailable[lecturer["id"]],
-            }
+            {**dict(lecturer), "available_by_day": available[lecturer["id"]]}
             for lecturer in lecturers
         ]
 

@@ -27,18 +27,19 @@
   </header>
   <div class="agent-grid" id="dashboard-agent-grid">
     {% for agent in agent_overview %}
-    <details class="agent-card agent-{{ agent.id | lower }}{% if agent.state == 'working' %} is-running{% endif %}" data-overview-agent="{{ agent.id }}" data-state="{{ agent.state }}" data-sequence="{{ agent.sequence or '' }}">
+    <details class="agent-card agent-{{ agent.id | lower }}{% if agent.state == 'working' %} is-running{% endif %}" data-overview-agent="{{ agent.id }}" data-state="{{ agent.state }}" data-sequence="{{ agent.sequence or '' }}" data-action-count="{{ agent.action_count }}">
       <summary class="overview-agent-summary">
         {% include "agent_portrait.html" %}
         <strong>{{ agent.name }}</strong>
         <span class="agent-status">{{ agent.status }}</span>
+        <small class="agent-last-task"{% if not agent.last_task %} hidden{% endif %}>Last task · <span data-agent-last-task>{{ agent.last_task }}</span></small>
       </summary>
       <div class="overview-agent-details">
         <strong>{{ agent.role }}</strong>
         <p>{{ agent.responsibility }}</p>
         <p><span>Latest action</span><strong data-agent-latest>{{ agent.latest }}</strong></p>
         <p data-agent-detail{% if not agent.detail %} hidden{% endif %}>{{ agent.detail }}</p>
-        <time data-agent-time datetime="{{ agent.timestamp }}"{% if not agent.timestamp %} hidden{% endif %}>{{ agent.timestamp[11:19] }} UTC</time>
+        <time data-agent-time datetime="{{ agent.timestamp }}"{% if not agent.timestamp %} hidden{% endif %}>{{ agent.local_time }}</time>
       </div>
     </details>
     {% endfor %}
@@ -56,11 +57,11 @@
   {% if trace %}
   <div class="table-scroll">
     <table>
-      <thead><tr><th>UTC</th><th>Agent</th><th>Course</th><th>Round</th><th>Event</th><th>Reason</th></tr></thead>
+      <thead><tr><th>Time (MDT)</th><th>Agent</th><th>Course</th><th>Round</th><th>Event</th><th>Reason</th></tr></thead>
       <tbody>
         {% for entry in trace %}
         <tr>
-          <td>{{ entry.timestamp[11:19] }}</td>
+          <td><time datetime="{{ entry.timestamp }}">{{ entry.local_time }}</time></td>
           <td>
             {% if entry.actor in agent_names %}
             <span class="trace-agent agent-{{ entry.actor | lower }}">
@@ -87,5 +88,5 @@
 
 {% block workspace_scripts %}
 <script src="/assets/js/dashboard.js" defer></script>
-<script src="/assets/js/dashboard-agents.js" defer></script>
+<script src="/assets/js/dashboard-agents.js" type="module"></script>
 {% endblock %}

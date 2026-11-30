@@ -50,10 +50,12 @@ class CohortsController:
                 or (int(year) == FIRST_ENTRY_YEAR and term != "Fall")
             ):
                 return {**self.list_context(request), "error": "Choose Fall 2023 or a later academic term."}
-            if self.coordinator.scheduling.locked():
-                return {**self.list_context(request), "error": "Wait for scheduling to finish before changing the current term."}
-            async with self.coordinator.scheduling:
-                self.cohorts.set_current_term(term, int(year))
+            def change_term(db):
+                self.cohorts.set_current_term(term, int(year), connection=db)
+
+            error = await self.coordinator.auto_schedule("Academic term updated", configuration_change=change_term)
+            if error:
+                return {**self.list_context(request), "error": error}
             return web.HTTPSeeOther("/cohorts?term_saved=1")
         edit_id = form.get("edit_id", "")
         if not isinstance(edit_id, str):
@@ -63,7 +65,11 @@ class CohortsController:
         if not isinstance(code, str) or not isinstance(name, str):
             return {**context, "error": "Enter a cohort code and choose an entry session."}
         context.update(code=code, name=name)
-        error = self.cohorts.save_cohort(code, name, edit=bool(edit_id))
+        def change_cohort(db):
+            return self.cohorts.save_cohort(code, name, edit=bool(edit_id), connection=db)
+
+        trigger = "Cohort updated" if edit_id else "Cohort added"
+        error = await self.coordinator.auto_schedule(trigger, configuration_change=change_cohort)
         if error:
             return {**context, "error": error}
         return web.HTTPSeeOther("/cohorts?updated=1" if edit_id else "/cohorts?created=1")

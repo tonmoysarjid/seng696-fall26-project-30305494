@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from uuid import uuid4
 
 from services.cohorts import STUDY_YEARS, can_assign_cohort, cohort_semester, cohort_study_year, current_term
@@ -40,7 +41,7 @@ class CourseService:
                ORDER BY c.id COLLATE NOCASE, c.id"""
         )
 
-    def create_course(self, code, name, lecturer_id, cohort_id, enrolment, target_year=None):
+    def create_course(self, code, name, lecturer_id, cohort_id, enrolment, target_year=None, *, connection=None):
         code = code.strip().upper()
         name = name.strip()
         if not 1 <= len(code) <= 32 or not 1 <= len(name) <= 120:
@@ -48,7 +49,8 @@ class CourseService:
         if not 1 <= enrolment <= 2**63 - 1:
             return "Enter a positive enrolment count."
 
-        with self.database.transaction() as db:
+        transaction = self.database.transaction() if connection is None else nullcontext(connection)
+        with transaction as db:
             if db.execute("SELECT 1 FROM courses WHERE id = ? COLLATE NOCASE", (code,)).fetchone():
                 return "A course with this code already exists."
             error = self.validate_assignment(db, lecturer_id, cohort_id, target_year)

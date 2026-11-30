@@ -73,9 +73,11 @@ class CoursesController:
         fields["enrolment"] = int(enrolment)
         if edit_id:
             change = partial(self.courses.update_course, **fields)
-            error = await self.coordinator.schedule(configuration_change=change)
         else:
-            error = self.courses.create_course(**fields)
+            def change(db):
+                return self.courses.create_course(**fields, connection=db)
+        trigger = "Course updated" if edit_id else "Course added"
+        error = await self.coordinator.auto_schedule(trigger, configuration_change=change)
         if error:
             return {**context, "error": error}
         return web.HTTPSeeOther("/courses?updated=1" if edit_id else "/courses?created=1")

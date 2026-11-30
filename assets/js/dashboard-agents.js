@@ -1,32 +1,56 @@
+import { updateAgentCard } from "./agent-cards.js";
+
 const overview = document.querySelector("#overview");
 const scheduling = document.querySelector("#scheduling");
+const workflowPanel = scheduling?.querySelector("[data-scheduling-flow]");
+const workflowTitles = {
+  idle: "Waiting for a change",
+  applying: "Applying the change",
+  ranking: "Gathering and ranking options",
+  reserving: "Checking proposals",
+  complete: "Run complete",
+  error: "Run stopped",
+};
+const dashboardSections = [
+  ".workspace-metrics", "#scheduling-metrics", "#scheduling-controls", "#scheduling-repairs", "#unresolved", "#activity",
+];
 let polling = false;
 let runningJob = false;
+let jobVersion = 0;
 let timetableView = "week";
 let filterRequest;
+let appliedRun = completedRun(workflowPanel);
 
-function updateAgent(card, agent) {
-  const sequence = agent.sequence == null ? "" : String(agent.sequence);
-  if (sequence && sequence !== card.dataset.sequence) {
-    card.classList.add("has-new-activity");
-    setTimeout(() => card.classList.remove("has-new-activity"), 1600);
+function completedRun(panel) {
+  return panel?.dataset.stage === "complete" || panel?.dataset.stage === "error" ? panel.dataset.runId : undefined;
+}
+
+function updateWorkflow(workflow) {
+  if (!workflowPanel || !workflow) return;
+  const { run_id: runId, stage, trigger, checked, total, published, unresolved, course, message } = workflow;
+  const busy = stage === "applying" || stage === "ranking" || stage === "reserving";
+  workflowPanel.dataset.stage = stage;
+  workflowPanel.dataset.runId = runId ?? "";
+  workflowPanel.toggleAttribute("data-reviewed", checked > 0);
+  for (const step of workflowPanel.querySelectorAll("[data-flow-step]")) {
+    if (step.dataset.flowStep === stage) step.setAttribute("aria-current", "step");
+    else step.removeAttribute("aria-current");
   }
-  card.dataset.sequence = sequence;
-  card.dataset.state = agent.state;
-  card.classList.toggle("is-running", agent.state === "working");
-  card.querySelector(".agent-status").textContent = agent.status;
-  card.querySelector("[data-agent-latest]").textContent = agent.latest;
-  const detail = card.querySelector("[data-agent-detail]");
-  if (detail) {
-    detail.textContent = agent.detail;
-    detail.hidden = !agent.detail;
+  const fields = {
+    state: workflowTitles[stage] ?? workflowTitles.idle,
+    trigger,
+    course,
+    progress: busy && total ? `${checked} of ${total} sessions checked` : "",
+    result: stage === "complete" ? `${published} published · ${unresolved} unresolved` : "",
+    message,
+  };
+  for (const [key, value] of Object.entries(fields)) {
+    const node = workflowPanel.querySelector(`[data-flow-${key}]`);
+    const label = value ?? "";
+    if (node.textContent.trim() !== label) node.textContent = label;
+    node.hidden = !label;
   }
-  const time = card.querySelector("[data-agent-time]");
-  if (time) {
-    time.dateTime = agent.timestamp;
-    time.textContent = agent.timestamp ? agent.timestamp.slice(11, 19) + " UTC" : "";
-    time.hidden = !agent.timestamp;
-  }
+  workflowPanel.querySelector("[data-flow-idle]").hidden = stage !== "idle";
 }
 
 async function refreshAgents() {
@@ -35,17 +59,57 @@ async function refreshAgents() {
   try {
     const response = await fetch("/dashboard/agents");
     if (!response.ok || response.redirected) return;
-    const { agents } = await response.json();
+    const { agents, workflow } = await response.json();
     const byId = new Map(agents.map((agent) => [agent.id, agent]));
     for (const card of document.querySelectorAll("[data-overview-agent], [data-workflow-agent]")) {
       const agent = byId.get(card.dataset.overviewAgent ?? card.dataset.workflowAgent);
-      if (agent) updateAgent(card, agent);
+      if (agent) updateAgentCard(card, agent);
+    }
+    updateWorkflow(workflow);
+    const finishedRun = completedRun(workflowPanel);
+    if (finishedRun && finishedRun !== appliedRun && !runningJob && !filterRequest) {
+      const search = window.location.search;
+      const version = jobVersion;
+      const updated = await loadDashboard(search);
+      if (version === jobVersion && !runningJob && !filterRequest && window.location.search === search) {
+        applyDashboardResult(updated);
+      }
     }
   } catch {
     // Keep the last successfully loaded states when a poll fails.
   } finally {
     polling = false;
   }
+}
+
+async function loadDashboard(search) {
+  const response = await fetch("/dashboard" + search);
+  if (!response.ok || response.redirected) throw new Error();
+  return new DOMParser().parseFromString(await response.text(), "text/html");
+}
+
+function applyDashboardResult(updated) {
+  const edits = new Map(
+    [...document.querySelectorAll("#scheduling-controls input[name=approved_cohorts]")]
+      .filter((input) => input.checked !== input.defaultChecked)
+      .map((input) => [input.value, input.checked]),
+  );
+  const selectors = [...dashboardSections];
+  if (filterRequest) {
+    void filterTimetable(document.querySelector("[data-timetable-filter]"));
+  } else {
+    selectors.push("#timetable");
+  }
+  for (const selector of selectors) {
+    const current = document.querySelector(selector);
+    const next = updated.querySelector(selector);
+    if (current && next) current.replaceChildren(...next.childNodes);
+  }
+  for (const input of document.querySelectorAll("#scheduling-controls input[name=approved_cohorts]")) {
+    if (edits.has(input.value)) input.checked = edits.get(input.value);
+  }
+  appliedRun = completedRun(updated.querySelector("[data-scheduling-flow]")) ?? appliedRun;
+  showTimetableView();
 }
 
 function showTimetableView() {
@@ -139,6 +203,7 @@ document.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (runningJob) return;
   runningJob = true;
+  jobVersion += 1;
   const payload = new FormData(form, event.submitter);
   const submitter = event.submitter;
   const restoreFocus = submitter === document.activeElement;
@@ -170,30 +235,12 @@ document.addEventListener("submit", async (event) => {
     }
 
     // Preserve the currently selected timetable filters when replacing the panels.
-    const currentUrl = new URL(window.location.href);
-    if (currentUrl.searchParams.get("cohort") || currentUrl.searchParams.get("lecturer")) {
-      const filtered = await fetch(currentUrl.pathname + currentUrl.search);
-      if (!filtered.ok || filtered.redirected) throw new Error();
-      updated = parser.parseFromString(await filtered.text(), "text/html");
-    }
-    const selectedCohorts = new Set([...document.querySelectorAll("#scheduling-controls input:checked")].map((input) => input.value));
-    const selectors = [".workspace-metrics", "#scheduling-metrics", "#scheduling-controls", "#scheduling-repairs", "#unresolved", "#activity"];
-    if (filterRequest) {
-      void filterTimetable(document.querySelector("[data-timetable-filter]"));
-    } else {
-      selectors.push("#timetable");
-    }
-    for (const selector of selectors) {
-      const current = document.querySelector(selector);
-      const next = updated.querySelector(selector);
-      if (current && next) current.replaceChildren(...next.childNodes);
-    }
-    for (const input of document.querySelectorAll("#scheduling-controls input[name=approved_cohorts]")) {
-      input.checked = selectedCohorts.has(input.value);
-    }
-    showTimetableView();
+    if (window.location.search) updated = await loadDashboard(window.location.search);
+    applyDashboardResult(updated);
     const unresolved = document.querySelectorAll("[data-unresolved-course]").length;
-    status.textContent = unresolved
+    status.textContent = payload.get("action") === "save_automation"
+      ? "Cohort choices saved for automatic runs."
+      : unresolved
       ? `Scheduling finished. ${unresolved} ${unresolved === 1 ? "course needs" : "courses need"} review under Unresolved.`
       : "Scheduling finished. View the result in Published timetable.";
   } catch {
@@ -212,6 +259,8 @@ document.addEventListener("submit", async (event) => {
 });
 
 showTimetableView();
-setInterval(() => {
-  if ((!overview.hidden || (scheduling && !scheduling.hidden)) && !document.hidden) void refreshAgents();
-}, 1000);
+function pollVisibleDashboard() {
+  if ((scheduling || !overview.hidden) && !document.hidden) void refreshAgents();
+}
+document.addEventListener("visibilitychange", pollVisibleDashboard);
+setInterval(pollVisibleDashboard, 1000);

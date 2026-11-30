@@ -8,8 +8,9 @@ SESSION_COOKIE = "timetabling_session"
 
 
 class AuthController:
-    def __init__(self, auth: AuthService):
+    def __init__(self, auth: AuthService, coordinator):
         self.auth = auth
+        self.coordinator = coordinator
 
     @web.middleware
     async def protect_browser_routes(self, request, handler):
@@ -121,6 +122,8 @@ class AuthController:
         if error:
             account = {**context["account"], "full_name": full_name, "active": active}
             return {**context, "account": account, "error": error}
+        if context["account"]["role"] == "LECTURER" and active != bool(context["account"]["active"]):
+            await self.coordinator.auto_schedule("Lecturer account status changed")
         return web.HTTPSeeOther("/users?updated=1")
 
     async def reset_user_password(self, request):

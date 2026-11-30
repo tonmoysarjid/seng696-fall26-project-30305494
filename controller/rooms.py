@@ -47,9 +47,11 @@ class RoomsController:
                 return {**context, "error": "Choose whether the room is open or closed."}
             context["operational"] = int(status)
             change = partial(self.rooms.update_room, **fields, operational=int(status))
-            error = await self.coordinator.schedule(configuration_change=change)
         else:
-            error = self.rooms.create_room(**fields)
+            def change(db):
+                return self.rooms.create_room(**fields, connection=db)
+        trigger = "Room updated" if edit_id else "Room added"
+        error = await self.coordinator.auto_schedule(trigger, configuration_change=change)
         if error:
             return {**context, "error": error}
         return web.HTTPSeeOther("/rooms?updated=1" if edit_id else "/rooms?created=1")

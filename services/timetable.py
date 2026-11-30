@@ -1,7 +1,10 @@
 import json
+from datetime import datetime, timedelta, timezone
 
 from services.cohorts import can_assign_cohort, cohort_code, cohort_semester, current_term, year_label
 from services.time_slots import DAYS, format_slot_time
+
+MDT = timezone(timedelta(hours=-6), "MDT")
 ACTIVITY_SQL = """
 SELECT e.rowid AS sequence, e.actor, e.event, e.reason, e.timestamp, c.name AS course, t.round
 FROM audit_events e LEFT JOIN scheduling_transactions t ON t.id = e.transaction_id
@@ -9,6 +12,11 @@ LEFT JOIN sessions s ON s.id = t.session_id LEFT JOIN courses c ON c.id = s.cour
 WHERE (? IS NULL OR e.actor = ?)
 ORDER BY e.rowid DESC LIMIT 20
 """
+
+
+def activity_with_local_time(row):
+    timestamp = datetime.fromisoformat(row["timestamp"]).astimezone(MDT)
+    return {**dict(row), "local_time": timestamp.strftime("%H:%M:%S %Z")}
 
 
 class TimetableService:
@@ -81,7 +89,7 @@ class TimetableService:
                           s.weekday, s.start_minute, s.end_minute
                    FROM assignments a JOIN sessions se ON se.id = a.session_id
                    JOIN courses c ON c.id = se.course_id JOIN lecturers l ON l.id = a.lecturer_id
-                   JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER'
+                   JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER' AND u.active = 1
                    JOIN rooms r ON r.id = a.room_id JOIN cohorts g ON g.id = a.cohort_id
                    JOIN slots s ON s.id = a.slot_id
                    JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
@@ -116,7 +124,7 @@ class TimetableService:
                 ],
                 "timetable_lecturers": db.execute(
                     """SELECT l.id, l.name FROM lecturers l JOIN users u ON u.id = l.user_id
-                       WHERE u.role = 'LECTURER'
+                       WHERE u.role = 'LECTURER' AND u.active = 1
                          AND ((? AND u.active = 1) OR EXISTS (
                              SELECT 1 FROM assignments a JOIN sessions s ON s.id = a.session_id
                              JOIN courses c ON c.id = s.course_id
@@ -163,16 +171,16 @@ class TimetableService:
                         )
                     ],
                     unresolved=[{**dict(row), "reasons": json.loads(row["reasons"])} for row in unresolved],
-                    trace=db.execute(ACTIVITY_SQL, (None, None)).fetchall(),
+                    trace=[activity_with_local_time(row) for row in db.execute(ACTIVITY_SQL, (None, None))],
                 )
             return context
 
     def agent_activity(self, agent=None):
-        return [dict(row) for row in self.database.query(ACTIVITY_SQL, (agent, agent))]
+        return [activity_with_local_time(row) for row in self.database.query(ACTIVITY_SQL, (agent, agent))]
 
     def latest_agent_activity(self):
         return {
-            row["actor"]: dict(row)
+            row["actor"]: activity_with_local_time(row)
             for row in self.database.query(
                 """SELECT e.rowid AS sequence, e.actor, e.event, e.timestamp, e.reason, c.name AS course
                    FROM audit_events e

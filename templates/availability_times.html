@@ -1,0 +1,11 @@
+{% macro availability_times(available_by_day) %}
+  {% if available_by_day %}
+  <ul class="availability-times">
+    {% for day, times in available_by_day.items() %}
+    <li><strong>{{ day }}</strong> {{ times | join(", ") }}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <span>No available times</span>
+  {% endif %}
+{% endmacro %}

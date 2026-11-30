@@ -1,3 +1,6 @@
+from contextlib import nullcontext
+
+
 class RoomService:
     def __init__(self, database):
         self.database = database
@@ -13,14 +16,15 @@ class RoomService:
     def equipment_options(self):
         return [row["name"] for row in self.database.query("SELECT name FROM equipment ORDER BY name")]
 
-    def create_room(self, code, name, capacity, equipment):
+    def create_room(self, code, name, capacity, equipment, *, connection=None):
         code, name = code.strip().upper(), name.strip()
         if not 1 <= len(code) <= 32 or not 1 <= len(name) <= 120:
             return "Enter a room code of up to 32 characters and a name of up to 120 characters."
         if not 1 <= capacity <= 2**63 - 1:
             return "Enter a positive room capacity."
 
-        with self.database.transaction() as db:
+        transaction = self.database.transaction() if connection is None else nullcontext(connection)
+        with transaction as db:
             if db.execute("SELECT 1 FROM rooms WHERE id = ? COLLATE NOCASE", (code,)).fetchone():
                 return "A room with this code already exists."
             if not self.valid_equipment(db, equipment):

@@ -9,6 +9,10 @@ class RoomAgent(ResourceAgent):
     busy_reason = "ROOM_BUSY"
 
     async def handle(self, sender, message_id, action, data):
+        if action == "room_options":
+            if sender != "course@localhost":
+                return {"error": "UNAUTHORIZED_SENDER"}
+            return {"options": self.room_options(data["session_id"])}
         if action != "close":
             return await super().handle(sender, message_id, action, data)
         if sender != "coordinator@localhost":
@@ -21,6 +25,30 @@ class RoomAgent(ResourceAgent):
             if room["operational"]:
                 db.execute("UPDATE rooms SET operational = 0, version = version + 1 WHERE id = ?", (room_id,))
         return {"closed": True}
+
+    def room_options(self, session_id):
+        rows = self.database.query(
+            """SELECT s.id AS slot_id, r.id AS room_id, r.version AS room_version,
+                      r.capacity - c.enrolment AS spare_capacity
+               FROM sessions se JOIN courses c ON c.id = se.course_id
+               JOIN rooms r ON r.operational = 1 AND r.capacity >= c.enrolment
+               JOIN slots s ON s.enabled = 1
+               WHERE se.id = ?
+                 AND NOT EXISTS (
+                     SELECT 1 FROM room_unavailability u WHERE u.room_id = r.id AND u.slot_id = s.id
+                 )
+                 AND NOT EXISTS (
+                     SELECT equipment_name FROM course_equipment WHERE course_id = c.id
+                     EXCEPT SELECT equipment_name FROM room_equipment WHERE room_id = r.id
+                 )
+                 AND NOT EXISTS (
+                     SELECT 1 FROM resource_holds h WHERE h.room_id = r.id AND h.slot_id = s.id
+                       AND (h.state IN ('PREPARED', 'COMMITTED')
+                            OR (h.state = 'HELD' AND julianday(h.expires_at) > julianday('now')))
+                 )""",
+            (session_id,),
+        )
+        return [dict(row) for row in rows]
 
     def validate(self, db, session_id, candidate):
         room = db.execute(

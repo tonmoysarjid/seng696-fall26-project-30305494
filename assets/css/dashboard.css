@@ -204,7 +204,11 @@
 
 #dashboard-agent-grid { align-items: start; }
 #dashboard-agent-grid .agent-card { display: block; padding: 0; cursor: auto; }
-#dashboard-agent-grid .agent-portrait { filter: none; }
+#dashboard-agent-grid .agent-portrait {
+  --agent-scan-travel: 5rem;
+  filter: none;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
 #dashboard-agent-grid [data-state="stopped"] .agent-portrait { filter: grayscale(1); }
 #dashboard-agent-grid [data-state="ready"] .agent-status { color: #17665a; }
 #dashboard-agent-grid [data-state="working"] { border-color: var(--agent-ink); }
@@ -218,6 +222,128 @@
 .overview-agent-details time { color: #4c6273; font-size: .78rem; }
 .overview-agent-summary:focus-visible { outline: 2px solid var(--agent-ink); outline-offset: -2px; border-radius: .75rem; }
 .agent-card.has-new-activity { box-shadow: 0 0 0 2px var(--agent-ink); }
+.agent-last-task { color: #4c6273; font-size: .78rem; }
+
+.agent-monitor-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1.15rem, 3vw, 1.85rem);
+  border-radius: .8rem;
+  color: #fff;
+  background: linear-gradient(118deg, #17273a, #224953);
+}
+.agent-monitor-header h1 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+.agent-monitor-header p { margin: .3rem 0 0; color: #dcebee; }
+.agent-monitor-header .workspace-primary-link { background: #e2f2ed; color: #154f45; }
+.agent-monitor-header .workspace-primary-link:hover { background: #fff; }
+
+.agent-monitor-grid .agent-card { border-top: .2rem solid var(--agent-ink); }
+.agent-monitor-grid .agent-portrait {
+  filter: none;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 6.25rem;
+}
+.agent-monitor-grid .agent-card[data-state="ready"] .agent-portrait { filter: none; }
+.agent-monitor-grid .agent-card[data-state="stopped"] .agent-portrait { filter: grayscale(1); }
+.agent-monitor-grid .agent-card[data-state="ready"] .agent-status { color: #17665a; }
+.agent-monitor-grid .agent-card[data-state="working"] { border-color: var(--agent-ink); }
+.agent-monitor-grid .agent-card[data-state="working"] .agent-status { color: var(--agent-ink); }
+.agent-monitor-grid .agent-status { min-height: 2.55em; line-height: 1.3; }
+.agent-monitor-grid .agent-card-copy > strong { font-size: .98rem; }
+
+.agent-monitor-latest {
+  display: grid;
+  gap: .15rem;
+  padding: .55rem .65rem;
+  border-radius: .45rem;
+  background: #f2f6f9;
+  color: #4c6273;
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+.agent-monitor-latest [data-agent-latest] { color: #19283b; font-size: .86rem; font-weight: 650; }
+.agent-monitor-latest time { font-variant-numeric: tabular-nums; }
+
+.agent-a2 { --panel-motion-delay: -1.15s; }
+.agent-a3 { --panel-motion-delay: -2.35s; }
+.agent-a4 { --panel-motion-delay: -3.25s; }
+:is(.agent-monitor-grid .agent-card, .workflow-agent)[data-state="ready"] .agent-robot {
+  animation: agent-sway 6s ease-in-out var(--panel-motion-delay, 0s) infinite;
+}
+:is(.agent-monitor-grid .agent-card, .workflow-agent)[data-state="ready"] .agent-face i {
+  animation: agent-blink 5s ease-in-out var(--panel-motion-delay, 0s) infinite;
+}
+:is(.agent-monitor-grid .agent-card, .workflow-agent, [data-overview-agent]) .agent-portrait {
+  position: relative;
+}
+:is(.agent-monitor-grid .agent-card, .workflow-agent, [data-overview-agent])[data-state="working"] .agent-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.5rem;
+  background: linear-gradient(0deg, transparent, #fff9, transparent);
+  animation: agent-monitor-scan 1.35s ease-in-out infinite;
+  pointer-events: none;
+}
+.agent-monitor-grid .agent-card.has-new-activity .agent-monitor-latest {
+  animation: agent-monitor-highlight 1.6s ease-out;
+}
+:is(.workflow-agent, [data-overview-agent]).has-new-activity .agent-portrait::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: #fff8;
+  opacity: 0;
+  animation: agent-panel-pulse .7s ease-out;
+  pointer-events: none;
+}
+.agent-monitor-grid.updates-paused .agent-card :is(.agent-robot, .agent-face i, .agent-monitor-latest),
+.agent-monitor-grid.updates-paused .agent-card .agent-portrait::after { animation-play-state: paused; }
+@keyframes agent-monitor-scan {
+  from { transform: translateY(-1.5rem); }
+  to { transform: translateY(var(--agent-scan-travel, 6.25rem)); }
+}
+@keyframes agent-monitor-highlight {
+  from { background: var(--agent-tint); }
+  to { background: #f2f6f9; }
+}
+@keyframes agent-panel-pulse {
+  from { opacity: .65; }
+  to { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.agent-monitor-grid .agent-card, .workflow-agent, [data-overview-agent])[data-state] :is(.agent-robot, .agent-face i),
+  :is(.agent-monitor-grid .agent-card, .workflow-agent, [data-overview-agent])[data-state] .agent-portrait::after,
+  :is(.workflow-agent, [data-overview-agent]).has-new-activity .agent-portrait::before,
+  .agent-monitor-grid .agent-card.has-new-activity .agent-monitor-latest { animation: none; }
+}
+
+.agent-monitor-feed .agent-events li {
+  margin-top: .45rem;
+  padding: .6rem .75rem;
+  border: 0;
+  border-inline-start: .2rem solid var(--event-color, #8d9eaa);
+  border-radius: .35rem;
+  background: #f4f7f9;
+}
+.agent-monitor-feed [data-actor="A1"] { --event-color: #245783; }
+.agent-monitor-feed [data-actor="A2"] { --event-color: #17665a; }
+.agent-monitor-feed [data-actor="A3"] { --event-color: #85491d; }
+.agent-monitor-feed [data-actor="A4"] { --event-color: #5d408e; }
+.agent-monitor-feed .agent-events .has-new-activity {
+  background: #e8f4ef;
+  animation: agent-monitor-event-highlight 1.6s ease-out forwards;
+}
+@keyframes agent-monitor-event-highlight {
+  to { background: #f4f7f9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-monitor-feed .agent-events .has-new-activity { animation: none; }
+}
 
 .workspace-content > .workspace-user-list { margin-top: 0; }
 .workspace-user-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
@@ -238,10 +364,8 @@
 .lecturer-status { display: inline-block; padding: .15rem .5rem; border-radius: .4rem; background: #edf2f5; color: #415567; font-size: .85rem; }
 .lecturer-status.is-active { background: #def2ec; color: #17564d; }
 .lecturer-availability { font-size: .875rem; }
-.lecturer-availability details { margin-top: .25rem; }
-.lecturer-availability summary { color: #85491d; cursor: pointer; }
-.lecturer-availability .available-times { color: #17564d; }
-.lecturer-availability ul { margin: .35rem 0 0; padding-inline-start: 1.15rem; }
+.availability-times { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.availability-times strong { color: #17564d; }
 .availability-week {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -371,6 +495,56 @@
 }
 .scheduling-run { border-top: 3px solid #258574; }
 .scheduling-card h3, .scheduling-card h4, .scheduling-section-heading h3 { margin: 0; }
+.scheduling-flow-state {
+  padding: .25rem .6rem;
+  border-radius: .4rem;
+  background: #edf2f6;
+  color: #405466;
+  font-size: .8rem;
+  font-weight: 700;
+}
+.scheduling-flow:is([data-stage="applying"], [data-stage="ranking"], [data-stage="reserving"], [data-stage="complete"]) .scheduling-flow-state {
+  background: #e2f2ed;
+  color: #17564d;
+}
+.scheduling-flow[data-stage="error"] .scheduling-flow-state { background: #fff2e8; color: #873a23; }
+.scheduling-flow-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  gap: .55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scheduling-flow-steps li {
+  display: grid;
+  gap: .24rem;
+  align-content: start;
+  padding: .7rem;
+  border: 1px solid #d5e0e7;
+  border-top: 3px solid #bccdd7;
+  border-radius: .5rem;
+  background: #f7fafb;
+}
+.scheduling-flow-steps li[aria-current] { border-color: #6ca99d; border-top-color: #258574; background: #eff8f5; }
+.scheduling-flow:is([data-stage="ranking"], [data-stage="reserving"], [data-stage="complete"]) [data-flow-step="applying"],
+.scheduling-flow[data-stage="reserving"] [data-flow-step="ranking"],
+.scheduling-flow[data-stage="complete"][data-reviewed] :is([data-flow-step="ranking"], [data-flow-step="reserving"]) {
+  border-top-color: #8abaaf;
+}
+.scheduling-flow-steps span { color: #4c6273; font-size: .85rem; }
+.scheduling-flow-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+  margin-top: .75rem;
+  color: #405466;
+  font-size: .9rem;
+}
+.scheduling-flow-result strong, .scheduling-flow-result [data-flow-result] { color: #17564d; }
+.scheduling-flow[data-stage="error"] .scheduling-flow-result { color: #873a23; }
+.scheduling-run-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.scheduling-run-actions button[value="save_automation"] { border-color: #a5c8c0; background: #eff8f5; color: #17564d; }
 .scheduling-run p, .scheduling-repair-help { margin: .45rem 0 .85rem; color: #4c6273; }
 .scheduling-cohorts { min-width: 0; margin: 0 0 .9rem; padding: 0; border: 0; }
 .scheduling-cohorts legend { padding: 0; font-weight: 700; }
@@ -410,6 +584,7 @@
 .scheduling-section-heading a { font-size: .875rem; text-underline-offset: .18em; }
 .scheduling-workflow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
 .workflow-agent {
+  --agent-sway-distance: .15rem;
   min-width: 0;
   padding: .65rem;
   border: 1px solid #dce5eb;
@@ -420,6 +595,7 @@
 }
 .workflow-agent header { display: flex; align-items: center; gap: .6rem; }
 .workflow-agent .agent-portrait {
+  --agent-scan-travel: 3.75rem;
   width: 3.75rem;
   height: 3.75rem;
   flex: 0 0 auto;

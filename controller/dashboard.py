@@ -33,7 +33,10 @@ class DashboardController:
 
     async def agents(self, request):
         manager = request["signed_in_user"]["role"] in MANAGERS
-        return {"agents": self.agent_directory.overview(manager)}
+        data = {"agents": self.agent_directory.overview(manager)}
+        if manager:
+            data["workflow"] = dict(self.coordinator.workflow)
+        return data
 
     async def update(self, request):
         if request["signed_in_user"]["role"] not in MANAGERS:
@@ -45,34 +48,44 @@ class DashboardController:
         action = form.get("action")
         if action == "seed":
             error = self.timetable.load_demo()
-        elif action == "schedule":
+            if not error:
+                error = await self.coordinator.auto_schedule("Sample timetable loaded")
+        elif action in ("schedule", "save_automation"):
             approved_cohorts = form.getall("approved_cohorts", [])
             if any(not isinstance(cohort, str) or not cohort for cohort in approved_cohorts):
                 return self.context(request, error="Choose valid cohorts for automatic assignment.")
-            error = await self.coordinator.schedule(assign_missing=True, approved_cohorts=approved_cohorts)
+            if action == "save_automation":
+                error = await self.coordinator.save_automation_cohorts(approved_cohorts)
+            else:
+                error = await self.coordinator.schedule(assign_missing=True, approved_cohorts=approved_cohorts)
         elif action == "assign_lecturer" and all(
             isinstance(form.get(key), str) and form[key] for key in ("course_id", "lecturer_id")
         ):
-            error = await self.coordinator.schedule(
+            error = await self.coordinator.auto_schedule(
+                "Lecturer assignment changed",
                 lecturer_assignment=(form["course_id"], form["lecturer_id"])
             )
         elif action == "close_room" and isinstance(form.get("room_id"), str) and form["room_id"]:
-            error = await self.coordinator.schedule(close_room=form["room_id"])
+            error = await self.coordinator.auto_schedule("Room closed", close_room=form["room_id"])
         elif action == "withdraw" and all(isinstance(form.get(key), str) and form[key] for key in ("lecturer_id", "slot_id")):
-            error = await self.coordinator.schedule(
+            error = await self.coordinator.auto_schedule(
+                "Lecturer availability changed",
                 withdraw={"lecturer_id": form["lecturer_id"], "slot_id": form["slot_id"]}
             )
         else:
             return self.context(request, error="Choose a scheduling action.")
         if error:
             return self.context(request, error=error.replace("_", " ").capitalize() if error.isupper() else error)
-        panel = "scheduling" if action == "seed" else "timetable"
+        panel = "scheduling" if action in ("seed", "save_automation") else "timetable"
         return web.HTTPSeeOther(f"/dashboard#{panel}")
 
     def context(self, request, error=None):
         user = request["signed_in_user"]
         manager = user["role"] in MANAGERS
         context = self.timetable.dashboard(request.query.get("cohort", ""), manager, request.query.get("lecturer", ""))
+        if manager:
+            context["workflow"] = dict(self.coordinator.workflow)
+            context["automation_cohorts"] = self.coordinator.automation_cohorts()
         for course in context.get("unresolved", []):
             course["issues"] = [
                 SCHEDULING_ISSUES.get(reason, reason.replace("_", " ").capitalize() if reason.isupper() else reason)

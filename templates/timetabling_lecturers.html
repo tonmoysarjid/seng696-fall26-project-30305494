@@ -1,4 +1,5 @@
 {% extends "timetabling_workspace.html" %}
+{% from "availability_times.html" import availability_times %}
 {% set workspace_page = "lecturers" %}
 {% set workspace_title = "Lecturers" %}
 {% set workspace_target = "lecturer-directory" %}
@@ -25,27 +26,7 @@
           <td><span class="lecturer-status{% if lecturer.active %} is-active{% endif %}">{{ "Active" if lecturer.active else "Inactive" }}</span></td>
           <td>{{ lecturer.course_count }}</td>
           <td class="lecturer-availability">
-            {% if lecturer.slot_count %}
-            <span>{{ lecturer.available | length }} of {{ lecturer.slot_count }} slots available</span>
-            {% if lecturer.available %}
-            <details open>
-              <summary class="available-times">Available times</summary>
-              <ul>
-                {% for slot in lecturer.available %}<li>{{ slot }}</li>{% endfor %}
-              </ul>
-            </details>
-            {% endif %}
-            {% if lecturer.unavailable %}
-            <details>
-              <summary>{{ lecturer.unavailable | length }} unavailable {{ "slot" if lecturer.unavailable | length == 1 else "slots" }}</summary>
-              <ul>
-                {% for slot in lecturer.unavailable %}<li>{{ slot }}</li>{% endfor %}
-              </ul>
-            </details>
-            {% endif %}
-            {% else %}
-            <span>No time slots configured</span>
-            {% endif %}
+            {{ availability_times(lecturer.available_by_day) }}
           </td>
         </tr>
         {% endfor %}

@@ -8,6 +8,7 @@ from services.cohorts import can_assign_cohort, cohort_study_year, current_term
 
 COURSE = "course@localhost"
 RESOURCES = ("lecturer@localhost", "room@localhost")
+COURSE_REPLY_TIMEOUT = 6
 
 
 class CoordinatorAgent(MessageAgent):
@@ -17,6 +18,28 @@ class CoordinatorAgent(MessageAgent):
     def __init__(self, jid, password, database):
         super().__init__(jid, password, database)
         self.scheduling = asyncio.Lock()
+        self.workflow = {
+            "run_id": "", "stage": "idle", "trigger": "", "course": "",
+            "checked": 0, "total": 0, "published": 0, "unresolved": 0,
+            "message": "Waiting for a timetable change.",
+        }
+
+    def restore_workflow(self):
+        previous = self.database.query(
+            """SELECT e.id, e.source,
+                      (SELECT count(*) FROM assignments a WHERE a.epoch_id = e.id AND a.publication_version IS NOT NULL)
+                          AS published,
+                      (SELECT count(*) FROM unresolved_requests u WHERE u.epoch_id = e.id) AS unresolved
+               FROM scheduling_epochs e WHERE e.completed = 1 ORDER BY e.id DESC LIMIT 1"""
+        )
+        if previous:
+            run = previous[0]
+            checked = run["published"] + run["unresolved"]
+            self.workflow.update(
+                run_id=str(run["id"]), stage="complete", trigger=run["source"], checked=checked,
+                total=checked, published=run["published"], unresolved=run["unresolved"],
+                message="Latest completed scheduling run.",
+            )
 
     async def handle(self, sender, message_id, action, data):
         return {"error": "INVALID_ACTION"}
@@ -29,13 +52,60 @@ class CoordinatorAgent(MessageAgent):
 
     async def schedule(
         self, close_room=None, withdraw=None, lecturer_assignment=None, slot_change=None,
-        configuration_change=None, *, availability=None, assign_missing=False, approved_cohorts=(),
+        configuration_change=None, *, availability=None, assign_missing=False, approved_cohorts=(), trigger=None,
     ):
         async with self.scheduling:
             repairs = (close_room, withdraw, lecturer_assignment, slot_change, configuration_change, availability)
             action = "repair" if any(option is not None for option in repairs) else "schedule"
+            self.workflow.update(
+                run_id=str(uuid4()), stage="applying", trigger=trigger or "Manual scheduling run", course="",
+                checked=0, total=0, published=0, unresolved=0,
+                message="The Coordinator is checking the latest timetable changes.",
+            )
             with self.track_activity(action):
-                return await self.run_schedule(*repairs, assign_missing=assign_missing, approved_cohorts=approved_cohorts)
+                try:
+                    error = await self.run_schedule(
+                        *repairs, assign_missing=assign_missing, approved_cohorts=approved_cohorts,
+                    )
+                except (Exception, asyncio.CancelledError):
+                    self.workflow.update(stage="error", course="", message="Scheduling was interrupted.")
+                    raise
+            if error == "AVAILABILITY_UNCHANGED":
+                self.workflow.update(stage="complete", course="", message="Lecturer availability was already up to date.")
+            elif error:
+                self.workflow.update(stage="error", course="", message="The timetable change could not be applied.")
+            else:
+                waiting = self.workflow["checked"] - self.workflow["published"] - self.workflow["unresolved"]
+                message = (
+                    f"{waiting} confirmed {'class awaits' if waiting == 1 else 'classes await'} final publication."
+                    if waiting else "Scheduling finished. Valid published classes were kept."
+                )
+                self.workflow.update(stage="complete", course="", message=message)
+            return error
+
+    async def auto_schedule(self, trigger, **changes):
+        return await self.schedule(
+            **changes, assign_missing=True, approved_cohorts=None, trigger=trigger,
+        )
+
+    def automation_cohorts(self):
+        return [row["cohort_id"] for row in self.database.query("SELECT cohort_id FROM automation_cohorts")]
+
+    async def save_automation_cohorts(self, cohort_ids):
+        def save(db):
+            term = current_term(db)
+            eligible = {
+                row["id"] for row in db.execute("SELECT id, name FROM cohorts")
+                if can_assign_cohort(row["name"], term)
+            }
+            selected = set(cohort_ids)
+            if not selected <= eligible:
+                return "Choose cohorts eligible for the current term."
+            db.execute("DELETE FROM automation_cohorts")
+            db.executemany("INSERT INTO automation_cohorts (cohort_id) VALUES (?)", [(key,) for key in sorted(selected)])
+            return None
+
+        return await self.auto_schedule("Automatic cohort policy saved", configuration_change=save)
 
     async def run_schedule(
         self, close_room, withdraw, lecturer_assignment, slot_change, configuration_change, availability,
@@ -54,6 +124,8 @@ class CoordinatorAgent(MessageAgent):
             response = await self.call(RESOURCES[0], "set_availability", availability)
             if response.get("error"):
                 return response["error"]
+            if response.get("saved") is False:
+                return "AVAILABILITY_UNCHANGED"
         with self.database.transaction() as db:
             if configuration_change is not None:
                 error = configuration_change(db)
@@ -67,10 +139,14 @@ class CoordinatorAgent(MessageAgent):
                 error = self.assign_lecturer(db, *lecturer_assignment)
                 if error:
                     return error
-            epoch = db.execute("INSERT INTO scheduling_epochs DEFAULT VALUES").lastrowid
+            if approved_cohorts is None:
+                approved_cohorts = [row["cohort_id"] for row in db.execute("SELECT cohort_id FROM automation_cohorts")]
+            epoch = db.execute(
+                "INSERT INTO scheduling_epochs (source, completed) VALUES (?, 0)", (self.workflow["trigger"],)
+            ).lastrowid
             affected = self.invalidate_disruptions(db, epoch)
             sessions = db.execute(
-                """SELECT s.id FROM sessions s WHERE NOT EXISTS (
+                """SELECT s.id, c.name FROM sessions s JOIN courses c ON c.id = s.course_id WHERE NOT EXISTS (
                        SELECT 1 FROM assignments a WHERE a.session_id = s.id
                          AND a.state IN ('COMMITTED', 'PUBLISHED')
                    )
@@ -79,17 +155,36 @@ class CoordinatorAgent(MessageAgent):
 
         for transaction_id in affected:
             await self.deliver_decision(transaction_id)
+        self.workflow.update(
+            stage="ranking", total=len(sessions),
+            message="The Lecturer and Room agents find options. The Course Agent matches them to cohorts.",
+        )
         rank_options = {"assign_missing": assign_missing, "approved_cohorts": approved_cohorts}
         ranked = []
         for session in sessions:
-            reply = await self.call(COURSE, "rank", {"session_id": session["id"], **rank_options})
-            ranked.append((session["id"], reply))
+            self.workflow["course"] = session["name"]
+            reply = await self.call(
+                COURSE, "rank", {"session_id": session["id"], **rank_options}, timeout=COURSE_REPLY_TIMEOUT
+            )
+            ranked.append((session, reply))
         ranked.sort(key=lambda entry: len(entry[1].get("candidates", [])))
-        for session_id, reply in ranked:
+        self.workflow.update(
+            stage="reserving",
+            message="The Coordinator checks cohort conflicts and publishes confirmed reservations.",
+        )
+        for session, reply in ranked:
+            session_id = session["id"]
+            self.workflow["course"] = session["name"]
             # Re-rank against holds committed for earlier sessions.
             if reply.get("candidates"):
-                reply = await self.call(COURSE, "rank", {"session_id": session_id, **rank_options})
-            await self.schedule_session(epoch, session_id, reply)
+                reply = await self.call(
+                    COURSE, "rank", {"session_id": session_id, **rank_options}, timeout=COURSE_REPLY_TIMEOUT
+                )
+            outcome = await self.schedule_session(epoch, session_id, reply)
+            self.workflow["checked"] += 1
+            if outcome in ("published", "unresolved"):
+                self.workflow[outcome] += 1
+        self.database.execute("UPDATE scheduling_epochs SET completed = 1 WHERE id = ?", (epoch,))
         return None
 
     @staticmethod
@@ -128,7 +223,7 @@ class CoordinatorAgent(MessageAgent):
                 (transaction_id, session_id, epoch, attempts, json.dumps(candidate)),
             )
             payload = {"transaction_id": transaction_id}
-            proposed = await self.call(COURSE, "propose", payload, timeout=6)
+            proposed = await self.call(COURSE, "propose", payload, timeout=COURSE_REPLY_TIMEOUT)
             offers = proposed.get("offers", [])
             error = proposed.get("error")
             if not error:
@@ -145,9 +240,9 @@ class CoordinatorAgent(MessageAgent):
                 error = next((item["error"] for item in prepared if "error" in item), None)
 
             error = self.record_decision(transaction_id, error)
-            await self.deliver_decision(transaction_id)
+            published = await self.deliver_decision(transaction_id)
             if not error:
-                return
+                return "published" if published else "committed"
             reasons.append(error)
             if error == "COHORT_BUSY":
                 cohort_conflicts.add(cohort_slot)
@@ -160,6 +255,7 @@ class CoordinatorAgent(MessageAgent):
                 (epoch, session_id, attempts, json.dumps(reasons)),
             )
             db.execute("UPDATE sessions SET state = 'UNRESOLVED' WHERE id = ?", (session_id,))
+        return "unresolved"
 
     def reserve_group(self, transaction_id, session_id, candidate):
         try:
@@ -282,16 +378,23 @@ class CoordinatorAgent(MessageAgent):
                 )
                 db.execute("UPDATE sessions SET state = 'CONFIRMED' WHERE id = ?", (assignment["session_id"],))
                 self.audit(db, transaction_id, "PUBLISHED")
+            return assignment is not None
 
     async def recover_at_startup(self):
+        self.restore_workflow()
+        unfinished = self.database.query(
+            "SELECT 1 FROM scheduling_epochs WHERE id = (SELECT max(id) FROM scheduling_epochs) AND completed = 0"
+        )
         affected = self.database.query(
             """SELECT 1 FROM assignments a
                LEFT JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
-               WHERE a.state IN ('COMMITTED', 'PUBLISHED') AND coalesce(la.allowed, 0) = 0
+               LEFT JOIN lecturers l ON l.id = a.lecturer_id
+               LEFT JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER' AND u.active = 1
+               WHERE a.state IN ('COMMITTED', 'PUBLISHED') AND (coalesce(la.allowed, 0) = 0 OR u.id IS NULL)
                LIMIT 1"""
         )
-        if affected:
-            await self.schedule()
+        if unfinished or affected:
+            await self.auto_schedule("Published classes checked on startup")
         else:
             await self.recover()
 
@@ -313,6 +416,7 @@ class CoordinatorAgent(MessageAgent):
             """WITH checked AS (
                SELECT a.*, CASE WHEN ts.enabled = 0 THEN 'TIME_SLOT_REMOVED'
                                 WHEN c.lecturer_id IS NOT a.lecturer_id THEN 'LECTURER_REASSIGNED'
+                                WHEN u.id IS NULL THEN 'LECTURER_ACCOUNT_UNAVAILABLE'
                                 WHEN c.cohort_id IS NOT a.cohort_id THEN 'COHORT_REASSIGNED'
                                 WHEN r.operational = 0 THEN 'ROOM_CLOSED'
                                 WHEN r.capacity < c.enrolment THEN 'ROOM_CAPACITY'
@@ -325,6 +429,8 @@ class CoordinatorAgent(MessageAgent):
                FROM assignments a JOIN rooms r ON r.id = a.room_id
                JOIN sessions s ON s.id = a.session_id JOIN courses c ON c.id = s.course_id
                JOIN slots ts ON ts.id = a.slot_id
+               LEFT JOIN lecturers l ON l.id = a.lecturer_id
+               LEFT JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER' AND u.active = 1
                LEFT JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
                WHERE a.state IN ('COMMITTED', 'PUBLISHED')
                )

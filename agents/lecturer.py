@@ -9,6 +9,10 @@ class LecturerAgent(ResourceAgent):
     busy_reason = "LECTURER_BUSY"
 
     async def handle(self, sender, message_id, action, data):
+        if action == "lecturer_options":
+            if sender != "course@localhost":
+                return {"error": "UNAUTHORIZED_SENDER"}
+            return self.lecturer_options(data["session_id"], data.get("assign_missing", False))
         if action not in ("withdraw", "set_availability"):
             return await super().handle(sender, message_id, action, data)
         if sender != "coordinator@localhost":
@@ -32,11 +36,42 @@ class LecturerAgent(ResourceAgent):
                     (lecturer_id,),
                 )
             }
-            changes = [(slot, 0) for slot in data["blocked"]] + [(slot, 1) for slot in data["restored"]]
+            before, after = set(data["before"]), set(data["after"])
+            changes = [(slot, 0) for slot in sorted(before - after)] + [
+                (slot, 1) for slot in sorted(after - before)
+            ]
             if any(slot not in slots for slot, _ in changes):
                 return {"error": "TIME_SLOT_UNAVAILABLE"}
-            self.apply_availability(db, lecturer_id, changes)
-            return {"saved": True}
+            return {"saved": bool(self.apply_availability(db, lecturer_id, changes))}
+
+    def lecturer_options(self, session_id, assign_missing):
+        rows = self.database.query(
+            """SELECT ts.id AS slot_id, l.id AS lecturer_id, l.version AS lecturer_version,
+                      a.preference AS lecturer_preference, ts.weekday, ts.start_minute,
+                      CASE WHEN c.lecturer_id IS NULL THEN
+                          (SELECT count(*) FROM courses WHERE lecturer_id = l.id)
+                      ELSE 0 END AS lecturer_load,
+                      EXISTS (
+                          SELECT 1 FROM resource_holds h
+                          WHERE h.slot_id = ts.id AND h.lecturer_id = l.id
+                            AND (h.state IN ('PREPARED', 'COMMITTED')
+                                 OR (h.state = 'HELD' AND julianday(h.expires_at) > julianday('now')))
+                      ) AS busy
+               FROM sessions s JOIN courses c ON c.id = s.course_id
+               JOIN lecturers l ON (l.id = c.lecturer_id OR (c.lecturer_id IS NULL AND ?))
+               JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER' AND u.active = 1
+               JOIN lecturer_availability a ON a.lecturer_id = l.id AND a.allowed = 1
+               JOIN slots ts ON ts.id = a.slot_id AND ts.enabled = 1
+               WHERE s.id = ?""",
+            (assign_missing, session_id),
+        )
+        options = []
+        for row in rows:
+            if not row["busy"]:
+                option = dict(row)
+                del option["busy"]
+                options.append(option)
+        return {"options": options, "has_availability": bool(rows)}
 
     @staticmethod
     def apply_availability(db, lecturer_id, changes):
@@ -55,8 +90,7 @@ class LecturerAgent(ResourceAgent):
             SELECT l.id, l.version, a.allowed FROM sessions s
             JOIN courses c ON c.id = s.course_id
             JOIN lecturers l ON l.id = ? AND (c.lecturer_id IS NULL OR c.lecturer_id = l.id)
-            JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER'
-                        AND (c.lecturer_id IS NOT NULL OR u.active = 1)
+            JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER' AND u.active = 1
             LEFT JOIN lecturer_availability a ON a.lecturer_id = l.id AND a.slot_id = ?
             WHERE s.id = ?
             """,

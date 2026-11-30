@@ -18,7 +18,7 @@ USER_FORM_TEMPLATE = "timetabling_user_form.html"
 
 
 def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agents) -> None:
-    controller = AuthController(auth)
+    controller = AuthController(auth, coordinator)
     agent_directory = AgentsController(agents, timetable)
     dashboard = DashboardController(timetable, coordinator, agent_directory)
     configuration = ConfigurationController(timetable.database, coordinator)

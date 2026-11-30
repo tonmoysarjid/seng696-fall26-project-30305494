@@ -6,24 +6,41 @@
 {% block title %}Live agent monitor{% endblock %}
 
 {% block workspace_content %}
-<header class="agent-header" id="agent-monitor" tabindex="-1">
-  <h1>Live agent monitor</h1>
-  <p>Choose an agent to see its scheduling activity.</p>
+<header class="agent-monitor-header" id="agent-monitor" tabindex="-1">
+  <div>
+    <h1>Live agent monitor</h1>
+    <p>Select an agent to follow its scheduling activity.</p>
+  </div>
+  <a class="workspace-primary-link" href="/dashboard#scheduling">Open Scheduling</a>
 </header>
-<div class="agent-grid">
+<div class="agent-grid agent-monitor-grid">
   {% for agent in agents %}
-  <button type="button" class="agent-card agent-{{ agent.id | lower }}{% if agent.running %} is-running{% endif %}" data-agent="{{ agent.id }}" aria-pressed="false">
+  <button
+    type="button"
+    class="agent-card agent-{{ agent.id | lower }}{% if agent.state == 'working' %} is-running{% endif %}"
+    data-agent="{{ agent.id }}"
+    data-action-count="{{ agent.action_count }}"
+    data-state="{{ agent.state }}"
+    data-sequence="{{ agent.sequence if agent.sequence is not none else '' }}"
+    aria-pressed="false"
+  >
     {% include "agent_portrait.html" %}
     <span class="agent-card-copy">
       <strong>{{ agent.name }}</strong>
-      <code>{{ agent.jid }}</code>
-      <span class="agent-status">{{ "Running" if agent.running else "Stopped" }}</span>
+      <span class="agent-status">{{ agent.status }}</span>
+      <span class="agent-last-task"{% if not agent.last_task %} hidden{% endif %}>Last task · <span data-agent-last-task>{{ agent.last_task }}</span></span>
+    </span>
+    <span class="agent-monitor-latest">
+      <span>Latest recorded action</span>
+      <span data-agent-latest>{{ agent.latest }}</span>
+      <span data-agent-detail{% if not agent.detail %} hidden{% endif %}>{{ agent.detail }}</span>
+      <time data-agent-time datetime="{{ agent.timestamp }}"{% if not agent.timestamp %} hidden{% endif %}>{{ agent.local_time }}</time>
     </span>
   </button>
   {% endfor %}
 </div>
 
-<section class="dashboard-panel agent-feed" aria-labelledby="activity-title">
+<section class="dashboard-panel agent-feed agent-monitor-feed" aria-labelledby="activity-title">
   <div class="agent-feed-header">
     <div>
       <h2 id="activity-title">All agent activity</h2>
@@ -36,8 +53,8 @@
   </div>
   <ol id="agent-events" class="agent-events">
     {% for event in events %}
-    <li>
-      <time datetime="{{ event.timestamp }}">{{ event.timestamp[11:19] }} UTC</time>
+    <li data-actor="{{ event.actor }}">
+      <time datetime="{{ event.timestamp }}">{{ event.local_time }}</time>
       <div><strong>{{ event.label }}</strong>
         <span>{{ event.name }}{% if event.course %} · {{ event.course }}{% endif %}{% if event.reason %} · {{ event.reason | replace("_", " ") | lower }}{% endif %}</span>
       </div>
@@ -49,5 +66,5 @@
 {% endblock %}
 
 {% block workspace_scripts %}
-<script src="/assets/js/agents.js" defer></script>
+<script src="/assets/js/agents.js" type="module"></script>
 {% endblock %}

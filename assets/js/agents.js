@@ -1,3 +1,6 @@
+import { updateAgentCard } from "./agent-cards.js";
+
+const monitor = document.querySelector(".agent-monitor-grid");
 const cards = new Map(
   [...document.querySelectorAll("[data-agent]")].map((card) => [card.dataset.agent, card]),
 );
@@ -11,18 +14,25 @@ const pause = document.querySelector("#pause-agents");
 let selected = "";
 let paused = false;
 let lastFeed = null;
+let lastEvent = 0;
 let activeRequest;
 
 function renderEvents(events) {
   const signature = events.map((event) => event.sequence).join(",");
   if (lastFeed === signature) return;
+  const previousEvent = lastFeed === null ? null : lastEvent;
   lastFeed = signature;
+  lastEvent = events[0]?.sequence ?? 0;
 
   eventsList.replaceChildren(...events.map((event) => {
     const row = document.createElement("li");
+    row.dataset.actor = event.actor;
+    if (previousEvent !== null && event.sequence > previousEvent) {
+      row.classList.add("has-new-activity");
+    }
     const time = document.createElement("time");
     time.dateTime = event.timestamp;
-    time.textContent = event.timestamp.slice(11, 19) + " UTC";
+    time.textContent = event.local_time;
 
     const detail = document.createElement("div");
     const action = document.createElement("strong");
@@ -60,8 +70,7 @@ async function refresh() {
     for (const agent of data.agents) {
       const card = cards.get(agent.id);
       if (!card) continue;
-      card.classList.toggle("is-running", agent.running);
-      card.querySelector(".agent-status").textContent = agent.running ? "Running" : "Stopped";
+      updateAgentCard(card, agent);
     }
     renderEvents(data.events);
     const label = paused ? "Updates paused." : "Live refresh is on.";
@@ -93,6 +102,7 @@ function selectAgent(id) {
 }
 
 function updatePause() {
+  monitor.classList.toggle("updates-paused", paused);
   pause.setAttribute("aria-pressed", String(paused));
   pause.textContent = paused ? "Resume updates" : "Pause updates";
 }
@@ -113,4 +123,4 @@ pause.addEventListener("click", () => {
 void refresh();
 setInterval(() => {
   if (!paused && !document.hidden) void refresh();
-}, 2000);
+}, 900);

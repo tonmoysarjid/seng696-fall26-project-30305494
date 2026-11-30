@@ -1,4 +1,5 @@
 {% extends "timetabling_workspace.html" %}
+{% from "availability_times.html" import availability_times %}
 {% set workspace_page = "availability" %}
 {% set workspace_title = "My availability" %}
 {% set workspace_target = "lecturer-availability" %}
@@ -6,13 +7,16 @@
 {% block title %}{{ workspace_title }}{% endblock %}
 {% block workspace_content %}
 <section id="lecturer-availability" class="dashboard-panel workspace-user-list" tabindex="-1" aria-labelledby="availability-heading">
-  <header class="workspace-heading">
+  <header class="workspace-user-heading">
     <h1 id="availability-heading">My availability</h1>
-    <p id="availability-help">Select the weekly time slots when you can teach. Unselected slots are unavailable. If you clear a slot with a scheduled class, the agents will try to move it.</p>
+    {% if not editing and slots_by_day %}
+    <a class="workspace-primary-link" href="/availability?view=edit">Edit availability</a>
+    {% endif %}
   </header>
   {% if notice %}<p class="success" role="status">{{ notice }}</p>{% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  {% if slots_by_day %}
+  {% if editing and slots_by_day %}
+  <p id="availability-help">Select the weekly time slots when you can teach. Unselected slots are unavailable. If you clear a slot with a scheduled class, the agents will try to move it.</p>
   <form class="availability-form" method="post" action="/availability" aria-describedby="availability-help">
     <div class="availability-week">
       {% for day, slots in slots_by_day.items() %}
@@ -28,8 +32,15 @@
       </fieldset>
       {% endfor %}
     </div>
-    <button type="submit">Save availability</button>
+    <div class="course-actions">
+      <button type="submit">Save availability</button>
+      <a class="workspace-user-edit" href="/availability">Cancel</a>
+    </div>
   </form>
+  {% elif available_by_day %}
+  {{ availability_times(available_by_day) }}
+  {% elif slots_by_day %}
+  <p>No available times selected.</p>
   {% else %}
   <p>No time slots are available to configure yet.</p>
   {% endif %}

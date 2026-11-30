@@ -82,8 +82,8 @@
 
 @keyframes agent-sway {
   0%, 50%, 100% { translate: 0; }
-  25% { translate: -.42rem; }
-  75% { translate: .42rem; }
+  25% { translate: calc(-1 * var(--agent-sway-distance, .42rem)); }
+  75% { translate: var(--agent-sway-distance, .42rem); }
 }
 
 @keyframes agent-blink {

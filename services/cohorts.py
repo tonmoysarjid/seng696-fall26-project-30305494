@@ -1,5 +1,7 @@
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from contextlib import nullcontext
+from datetime import UTC, datetime
+
+from services.local_time import calgary_time
 
 
 TERM_START_MONTHS = {"Winter": 1, "Fall": 9}
@@ -16,7 +18,7 @@ def cohort_code(session):
 
 
 def calgary_date():
-    return datetime.now(ZoneInfo("America/Edmonton")).date()
+    return calgary_time(datetime.now(UTC)).date()
 
 
 def entry_sessions(today):
@@ -101,9 +103,10 @@ class CohortService:
             for row in rows
         ]
 
-    def set_current_term(self, name, year):
+    def set_current_term(self, name, year, *, connection=None):
         term = session_start(f"{name} {year}")
-        with self.database.transaction() as db:
+        transaction = self.database.transaction() if connection is None else nullcontext(connection)
+        with transaction as db:
             db.execute(
                 """INSERT INTO academic_term (id, name, year) VALUES (1, ?, ?)
                    ON CONFLICT(id) DO UPDATE SET name = excluded.name, year = excluded.year""",
@@ -133,19 +136,20 @@ class CohortService:
         rows = self.database.query("SELECT id, name FROM cohorts WHERE id = ?", (cohort_id,))
         return rows[0] if rows else None
 
-    def save_cohort(self, code, name, *, edit=False):
+    def save_cohort(self, code, name, *, edit=False, connection=None):
         name = name.strip()
-        current = self.get_cohort(code) if edit else None
-        if name not in entry_sessions(calgary_date()) and (current is None or name != current["name"]):
-            return "Choose an entry session from Fall 2023 onward."
-        if edit:
-            changed = self.database.execute("UPDATE cohorts SET name = ? WHERE id = ?", (name, code))
-            return None if changed else "This cohort is no longer available."
+        transaction = self.database.transaction() if connection is None else nullcontext(connection)
+        with transaction as db:
+            current = db.execute("SELECT name FROM cohorts WHERE id = ?", (code,)).fetchone() if edit else None
+            if name not in entry_sessions(calgary_date()) and (current is None or name != current["name"]):
+                return "Choose an entry session from Fall 2023 onward."
+            if edit:
+                changed = db.execute("UPDATE cohorts SET name = ? WHERE id = ?", (name, code)).rowcount
+                return None if changed else "This cohort is no longer available."
 
-        code = code.strip().upper()
-        if not 1 <= len(code) <= 32:
-            return "Enter a cohort code of up to 32 characters."
-        with self.database.transaction() as db:
+            code = code.strip().upper()
+            if not 1 <= len(code) <= 32:
+                return "Enter a cohort code of up to 32 characters."
             if db.execute("SELECT 1 FROM cohorts WHERE id = ? COLLATE NOCASE", (code,)).fetchone():
                 return "A cohort with this code already exists."
             db.execute("INSERT INTO cohorts (id, name) VALUES (?, ?)", (code, name))

@@ -17,14 +17,18 @@ class MessageAgent(Agent):
         self.database = database
         self.pending = {}
         self.current_action = None
+        self.last_action = None
+        self.action_count = 0
 
     @contextmanager
     def track_activity(self, action):
         previous = self.current_action
         self.current_action = action
+        self.action_count += 1
         try:
             yield
         finally:
+            self.last_action = action
             self.current_action = previous
 
     async def setup(self):

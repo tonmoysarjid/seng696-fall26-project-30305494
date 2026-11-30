@@ -74,9 +74,13 @@ class ConfigurationController:
                 return {**context, "error": "Choose a start time from 00:00 through 23:00."}
             change = SlotChange(action, slot_id, int(weekday), start_minute)
 
-        if self.coordinator.scheduling.locked():
-            return {**context, "error": "Scheduling is already running. Try again when it finishes."}
-        error = await self.coordinator.schedule(slot_change=change)
+        trigger = {
+            "generate": "Weekly timeslots regenerated",
+            "add": "Timeslot added",
+            "edit": "Timeslot updated",
+            "delete": "Timeslot deleted",
+        }[action]
+        error = await self.coordinator.auto_schedule(trigger, slot_change=change)
         if error:
             return {**context, "error": error}
         params = {"saved": action}

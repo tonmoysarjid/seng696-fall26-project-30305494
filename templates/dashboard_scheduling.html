@@ -1,4 +1,11 @@
 {% if manager %}
+{% set current_flow = workflow | default({}) %}
+{% set workflow_stage = current_flow.stage | default("idle", true) %}
+{% set workflow_titles = {
+  "idle": "Waiting for a change", "applying": "Applying the change",
+  "ranking": "Gathering and ranking options", "reserving": "Checking proposals",
+  "complete": "Run complete", "error": "Run stopped"
+} %}
 <section id="scheduling" data-dashboard-panel tabindex="-1" class="scheduling-panel" aria-labelledby="scheduling-heading">
   <header class="scheduling-header">
     <div>
@@ -11,23 +18,55 @@
     </dl>
   </header>
 
+  <section class="scheduling-card scheduling-flow" data-scheduling-flow data-stage="{{ workflow_stage }}" data-run-id="{{ current_flow.run_id | default('', true) }}"{% if current_flow.checked %} data-reviewed{% endif %} aria-labelledby="scheduling-flow-title">
+    <header class="scheduling-section-heading">
+      <h3 id="scheduling-flow-title">Scheduling workflow</h3>
+      <span class="scheduling-flow-state" data-flow-state>{{ workflow_titles.get(workflow_stage, workflow_titles.idle) }}</span>
+    </header>
+    <ol class="scheduling-flow-steps">
+      <li data-flow-step="applying"{% if workflow_stage == "applying" %} aria-current="step"{% endif %}>
+        <strong>Apply changes</strong><span>The Coordinator checks what needs scheduling.</span>
+      </li>
+      <li data-flow-step="ranking"{% if workflow_stage == "ranking" %} aria-current="step"{% endif %}>
+        <strong>Gather options</strong><span>The Lecturer and Room Agents reply in parallel. The Course Agent ranks their options with eligible cohorts.</span>
+      </li>
+      <li data-flow-step="reserving"{% if workflow_stage == "reserving" %} aria-current="step"{% endif %}>
+        <strong>Check proposals</strong><span>The Lecturer and Room Agents reserve proposed slots. The Coordinator checks for cohort conflicts.</span>
+      </li>
+      <li data-flow-step="complete"{% if workflow_stage == "complete" %} aria-current="step"{% endif %}>
+        <strong>Publish the result</strong><span>The Coordinator publishes confirmed classes and flags unresolved ones.</span>
+      </li>
+    </ol>
+    <div class="scheduling-flow-result" role="status" aria-atomic="true">
+      <strong data-flow-trigger{% if not current_flow.trigger %} hidden{% endif %}>{{ current_flow.trigger | default("", true) }}</strong>
+      <span data-flow-course{% if not current_flow.course %} hidden{% endif %}>{{ current_flow.course | default("", true) }}</span>
+      <span data-flow-progress{% if not current_flow.total or workflow_stage in ["complete", "error", "idle"] %} hidden{% endif %}>
+        {{ current_flow.checked | default(0) }} of {{ current_flow.total | default(0) }} sessions checked
+      </span>
+      <span data-flow-result{% if workflow_stage != "complete" %} hidden{% endif %}>
+        {{ current_flow.published | default(0) }} published · {{ current_flow.unresolved | default(0) }} unresolved
+      </span>
+      <span data-flow-message{% if not current_flow.message %} hidden{% endif %}>{{ current_flow.message | default("", true) }}</span>
+      <span data-flow-idle{% if workflow_stage != "idle" %} hidden{% endif %}>Save a timetable change to start the first run.</span>
+    </div>
+  </section>
+
   <div class="scheduling-main">
     <section class="scheduling-card scheduling-run" aria-labelledby="scheduling-run-title">
-      <h3 id="scheduling-run-title">Run scheduling</h3>
+      <h3 id="scheduling-run-title">Scheduling controls</h3>
       <div id="scheduling-controls">
-        {% if session_count %}
+        <p>Changing a course, room, cohort, timeslot or lecturer’s availability starts a run automatically.</p>
+        <p><a href="/cohorts">Current term</a> {{ academic_term }}</p>
+        {% if session_count or scheduling_cohorts %}
         <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
-          <input type="hidden" name="action" value="schedule">
-          <p>Agents balance teaching load across active lecturers and use only the time slots lecturers select in My availability.</p>
-          <p><a href="/cohorts">Current term</a> {{ academic_term }}</p>
           {% if scheduling_cohorts %}
           <fieldset class="scheduling-cohorts">
             <legend>Eligible cohorts</legend>
-            <p id="eligible-cohort-help">Agents can match cohorts by target year. Select cohorts to limit those matches or assign a cohort to a course with no target year.</p>
+            <p id="eligible-cohort-help">Agents match courses by target year. Courses without a target year need an approved cohort. Save your selection to reuse it on automatic runs.</p>
             <div class="scheduling-cohort-options">
               {% for cohort in scheduling_cohorts %}
               <label>
-                <input type="checkbox" name="approved_cohorts" value="{{ cohort.id }}" aria-describedby="eligible-cohort-help">
+                <input type="checkbox" name="approved_cohorts" value="{{ cohort.id }}" aria-describedby="eligible-cohort-help"{% if cohort.id in (automation_cohorts | default([])) %} checked{% endif %}>
                 {{ cohort.name }}{% if cohort.year_label != "—" %} · {{ cohort.year_label }}{% endif %}{% if cohort.semester %} · Sem {{ cohort.semester }}{% endif %}
               </label>
               {% endfor %}
@@ -36,9 +75,13 @@
           {% else %}
           <p><a href="/cohorts?view=create">Add a cohort</a> to let agents fill in missing cohort assignments.</p>
           {% endif %}
-          <button type="submit">Run scheduling</button>
+          <div class="scheduling-run-actions">
+            {% if session_count %}<button type="submit" name="action" value="schedule">Run scheduling now</button>{% endif %}
+            {% if scheduling_cohorts %}<button type="submit" name="action" value="save_automation">Save for automatic runs</button>{% endif %}
+          </div>
         </form>
-        {% else %}
+        {% endif %}
+        {% if not session_count %}
         <p><a href="/courses?view=create">Add a course</a> to start scheduling{% if not cohorts %}, or load five sample courses to try the agents{% endif %}.</p>
         {% if not cohorts %}
         <form method="post" action="/dashboard">
@@ -53,21 +96,22 @@
     <section class="scheduling-card scheduling-live" aria-labelledby="scheduling-live-heading">
       <header class="scheduling-section-heading">
         <h3 id="scheduling-live-heading">Live agent activity</h3>
-        <a href="/agents">Open agent monitor</a>
+        {% if user.role == "SUPERADMIN" %}<a href="/agents">Open agent monitor</a>{% else %}<a href="#activity">Recent agent activity</a>{% endif %}
       </header>
       <div class="scheduling-workflow">
         {% for agent in agent_overview %}
-        <article class="workflow-agent agent-{{ agent.id | lower }}{% if agent.state == 'working' %} is-running{% endif %}" data-workflow-agent="{{ agent.id }}" data-state="{{ agent.state }}" data-sequence="{{ agent.sequence or '' }}">
+        <article class="workflow-agent agent-{{ agent.id | lower }}{% if agent.state == 'working' %} is-running{% endif %}" data-workflow-agent="{{ agent.id }}" data-state="{{ agent.state }}" data-sequence="{{ agent.sequence or '' }}" data-action-count="{{ agent.action_count }}">
           <header>
             {% include "agent_portrait.html" %}
             <div>
               <h4>{{ agent.name }}</h4>
               <p class="agent-status">{{ agent.status }}</p>
+              <small class="agent-last-task"{% if not agent.last_task %} hidden{% endif %}>Last task · <span data-agent-last-task>{{ agent.last_task }}</span></small>
             </div>
           </header>
           <p class="workflow-latest" data-agent-latest>{{ agent.latest }}</p>
           <p class="workflow-detail" data-agent-detail{% if not agent.detail %} hidden{% endif %}>{{ agent.detail }}</p>
-          <time data-agent-time datetime="{{ agent.timestamp }}"{% if not agent.timestamp %} hidden{% endif %}>{{ agent.timestamp[11:19] }} UTC</time>
+          <time data-agent-time datetime="{{ agent.timestamp }}"{% if not agent.timestamp %} hidden{% endif %}>{{ agent.local_time }}</time>
         </article>
         {% endfor %}
       </div>
