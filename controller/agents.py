@@ -6,13 +6,15 @@ EVENT_LABELS = {
     "PREPARE": "Prepared a reservation",
     "DECISION": "Applied a scheduling decision",
     "COMMIT": "Confirmed an assignment",
+    "LECTURER_ASSIGNED": "Assigned a lecturer to a course",
+    "COHORT_ASSIGNED": "Assigned a cohort to a course",
     "ABORT": "Rejected a proposal",
     "PUBLISHED": "Published a class",
     "INVALIDATED": "Removed a disrupted assignment",
     "CANCEL": "Released a reservation",
 }
 ROLE_SUMMARIES = {
-    "A1": ("Course Representative", "Ranks feasible slots and proposes candidate assignments."),
+    "A1": ("Course Representative", "Ranks lecturers, eligible cohorts and feasible slots to propose assignments."),
     "A2": ("Lecturer Representative", "Checks lecturer availability and reserves teaching time."),
     "A3": ("Room Representative", "Checks room capacity, equipment, and conflicting bookings."),
     "A4": ("Timetable Coordinator", "Checks cohort conflicts, records decisions, and publishes confirmed classes."),

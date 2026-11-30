@@ -1,8 +1,14 @@
 from controller.agents import AgentsController
 from controller.auth import AuthController
+from controller.cohorts import CohortsController
 from controller.configuration import ConfigurationController
+from controller.courses import CoursesController
 from controller.dashboard import DashboardController
+from controller.rooms import RoomsController
 from services.auth import AuthService
+from services.cohorts import CohortService
+from services.courses import CourseService
+from services.rooms import RoomService
 
 LOGIN_TEMPLATE = "timetabling_login.html"
 USERS_TEMPLATE = "timetabling_users.html"
@@ -14,6 +20,9 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     agent_directory = AgentsController(agents, timetable)
     dashboard = DashboardController(timetable, coordinator, agent_directory)
     configuration = ConfigurationController(timetable.database, coordinator)
+    courses = CoursesController(CourseService(timetable.database), coordinator)
+    rooms = RoomsController(RoomService(timetable.database), coordinator)
+    cohorts = CohortsController(CohortService(timetable.database))
     web_app.app.middlewares.append(controller.protect_browser_routes)
     web_app.add_get("/", agent_directory.cover, "timetabling_home.html")
     web_app.add_get("/login", controller.login_page, LOGIN_TEMPLATE)
@@ -21,6 +30,12 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     web_app.add_get("/dashboard", dashboard.page, "timetabling_dashboard.html")
     web_app.add_post("/dashboard", dashboard.update, "timetabling_dashboard.html")
     web_app.add_get("/dashboard/agents", dashboard.agents, None)
+    web_app.add_get("/courses", courses.page, "timetabling_courses.html")
+    web_app.add_post("/courses", courses.save, "timetabling_courses.html")
+    web_app.add_get("/rooms", rooms.page, "timetabling_rooms.html")
+    web_app.add_post("/rooms", rooms.save, "timetabling_rooms.html")
+    web_app.add_get("/cohorts", cohorts.page, "timetabling_cohorts.html")
+    web_app.add_post("/cohorts", cohorts.save, "timetabling_cohorts.html")
     for path in ("/timeslots", "/configure"):
         web_app.add_get(path, configuration.page, "timetabling_timeslots.html")
         web_app.add_post(path, configuration.update, "timetabling_timeslots.html")

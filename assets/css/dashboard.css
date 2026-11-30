@@ -481,3 +481,25 @@
 @media (prefers-reduced-motion: reduce) {
   .configuration-panel [aria-busy="true"]::after { animation: none; }
 }
+
+.workspace-configure { min-width: 0; }
+.workspace-configure summary {
+  padding: .55rem .65rem;
+  border-radius: .45rem;
+  color: #deebf3;
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.workspace-configure summary:hover, .workspace-configure summary:focus-visible { background: #2d475a; color: #fff; }
+.workspace-subnav {
+  display: grid;
+  gap: .2rem;
+  margin-inline-start: .85rem;
+  padding-inline-start: .45rem;
+  border-inline-start: 1px solid var(--workspace-divider);
+}
+@media (max-width: 46rem) {
+  .workspace-configure { grid-column: 1 / -1; }
+  .workspace-subnav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+}

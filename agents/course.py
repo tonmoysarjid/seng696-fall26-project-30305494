@@ -1,13 +1,17 @@
 import asyncio
+import json
 from uuid import uuid4
 
 from agents.messaging import MessageAgent
 
 CANDIDATES_SQL = """
-SELECT s.id AS slot_id, r.id AS room_id, c.lecturer_id, c.cohort_id,
+SELECT s.id AS slot_id, r.id AS room_id, l.id AS lecturer_id, g.id AS cohort_id,
        r.version AS room_version, l.version AS lecturer_version
 FROM sessions s0 JOIN courses c ON c.id = s0.course_id
-JOIN lecturers l ON l.id = c.lecturer_id
+JOIN lecturers l ON (l.id = c.lecturer_id OR (c.lecturer_id IS NULL AND ?))
+JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER'
+             AND (c.lecturer_id IS NOT NULL OR u.active = 1)
+JOIN cohorts g ON (g.id = c.cohort_id OR (c.cohort_id IS NULL AND g.id IN (SELECT value FROM json_each(?))))
 JOIN lecturer_availability a ON a.lecturer_id = l.id AND a.allowed = 1
 JOIN slots s ON s.id = a.slot_id AND s.enabled = 1
 JOIN rooms r ON r.operational = 1 AND r.capacity >= c.enrolment
@@ -24,8 +28,14 @@ WHERE s0.id = ?
         AND (h.state IN ('PREPARED', 'COMMITTED')
              OR (h.state = 'HELD' AND julianday(h.expires_at) > julianday('now')))
   )
-ORDER BY a.preference + coalesce(p.preference, 1) DESC,
-         r.capacity - c.enrolment, s.weekday, s.start_minute, r.id
+  AND NOT EXISTS (
+      SELECT 1 FROM group_reservations gr WHERE gr.cohort_id = g.id AND gr.slot_id = s.id
+        AND gr.state IN ('HELD', 'PREPARED', 'COMMITTED')
+  )
+ORDER BY CASE WHEN c.lecturer_id IS NULL THEN (SELECT count(*) FROM courses WHERE lecturer_id = l.id) ELSE 0 END,
+         CASE WHEN c.cohort_id IS NULL THEN (SELECT count(*) FROM courses WHERE cohort_id = g.id) ELSE 0 END,
+         a.preference + coalesce(p.preference, 1) DESC,
+         r.capacity - c.enrolment, s.weekday, s.start_minute, r.id, l.id, g.id
 """
 
 
@@ -37,7 +47,23 @@ class CourseAgent(MessageAgent):
         if sender != "coordinator@localhost":
             return {"error": "UNAUTHORIZED_SENDER"}
         if action == "rank":
-            return {"candidates": [dict(row) for row in self.database.query(CANDIDATES_SQL, (data["session_id"],))]}
+            session_id = data["session_id"]
+            courses = self.database.query(
+                """SELECT c.lecturer_id, c.cohort_id FROM sessions s JOIN courses c ON c.id = s.course_id
+                   WHERE s.id = ?""",
+                (session_id,),
+            )
+            if not courses:
+                return {"error": "COURSE_CHANGED"}
+            course = courses[0]
+            assign_missing = data.get("assign_missing", False)
+            approved_cohorts = data.get("approved_cohorts", [])
+            if course["lecturer_id"] is None and not assign_missing:
+                return {"error": "LECTURER_ASSIGNMENT_REQUIRED"}
+            if course["cohort_id"] is None and not approved_cohorts:
+                return {"error": "COHORT_APPROVAL_REQUIRED"}
+            options = self.database.query(CANDIDATES_SQL, (assign_missing, json.dumps(approved_cohorts), session_id))
+            return {"candidates": [dict(row) for row in options]}
         if action == "propose":
             self.database.execute(
                 "INSERT INTO audit_events (id, transaction_id, actor, event) VALUES (?, ?, ?, 'PROPOSE')",

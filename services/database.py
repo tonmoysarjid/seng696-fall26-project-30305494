@@ -13,8 +13,16 @@ SCHEMA_FILES = (
     "lecturer_accounts.sql",
     "sample_cohort_names.sql",
     "configurable_time_slots.sql",
+    "course_lecturer_accounts.sql",
+    "semester_cohort_names.sql",
+    "term_cohort_names.sql",
+    "cohort_study_year.sql",
+    "cohort_twelve_semesters.sql",
+    "ucalgary_term_labels.sql",
+    "optional_course_cohort.sql",
+    "sample_cohort_entry_sessions.sql",
 )
-SLOT_REBUILD_INDEX = SCHEMA_FILES.index("configurable_time_slots.sql")
+TABLE_REBUILDS = ("configurable_time_slots.sql", "course_lecturer_accounts.sql", "optional_course_cohort.sql")
 
 
 class DatabaseService:
@@ -23,11 +31,11 @@ class DatabaseService:
 
     def initialize(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._migrate_through(SLOT_REBUILD_INDEX)
-        # Rebuilding slots must keep its name for existing foreign-key references.
-        self._migrate_through(SLOT_REBUILD_INDEX + 1, foreign_keys=False)
-        if len(SCHEMA_FILES) > SLOT_REBUILD_INDEX + 1:
-            self._migrate_through(len(SCHEMA_FILES))
+        for filename in TABLE_REBUILDS:
+            index = SCHEMA_FILES.index(filename)
+            self._migrate_through(index)
+            self._migrate_through(index + 1, foreign_keys=False)
+        self._migrate_through(len(SCHEMA_FILES))
 
     def _migrate_through(self, target: int, *, foreign_keys: bool = True) -> None:
         with self.transaction(foreign_keys=foreign_keys) as connection:
@@ -41,7 +49,7 @@ class DatabaseService:
                 schema = (TABLES_DIR / filename).read_text(encoding="utf-8")
                 connection.executescript(schema)
             if not foreign_keys and connection.execute("PRAGMA foreign_key_check").fetchone():
-                raise sqlite3.IntegrityError("Time slot migration failed foreign-key validation")
+                raise sqlite3.IntegrityError("Schema migration failed foreign-key validation")
             connection.execute(f"PRAGMA user_version = {target}")
 
     @contextmanager

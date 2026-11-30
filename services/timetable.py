@@ -17,9 +17,7 @@ class TimetableService:
     def load_demo(self):
         with self.database.transaction() as db:
             existing = db.execute(
-                """SELECT EXISTS(SELECT 1 FROM courses UNION ALL SELECT 1 FROM lecturers WHERE user_id IS NULL
-                                 UNION ALL SELECT 1 FROM rooms UNION ALL SELECT 1 FROM cohorts
-                                 UNION ALL SELECT 1 FROM equipment)"""
+                """SELECT EXISTS(SELECT 1 FROM courses UNION ALL SELECT 1 FROM cohorts)"""
             ).fetchone()[0]
             if existing:
                 return "The sample data can only be loaded into an empty timetable."
@@ -35,18 +33,23 @@ class TimetableService:
             if not available_slots:
                 return "Add a time slot before loading sample courses."
             db.executemany(
-                "INSERT INTO cohorts VALUES (?, ?)",
-                (("G1", "Software Engineering"), ("G2", "Data & Distributed Systems")),
+                "INSERT INTO cohorts (id, name) VALUES (?, ?)",
+                (("G1", "Fall 2023"), ("G2", "Fall 2024")),
             )
             db.executemany(
-                "INSERT INTO rooms (id, name, capacity) VALUES (?, ?, ?)",
-                (("R1", "Room 101", 40), ("R2", "Room 202", 45), ("R3", "Room 303", 65)),
+                "INSERT INTO equipment VALUES (?) ON CONFLICT(name) DO NOTHING",
+                (("projector",), ("computers",)),
             )
-            db.executemany("INSERT INTO equipment VALUES (?)", (("projector",), ("computers",)))
-            db.executemany(
-                "INSERT INTO room_equipment VALUES (?, ?)",
-                (("R1", "projector"), ("R2", "projector"), ("R3", "projector"), ("R3", "computers")),
-            )
+            for room_id, name, capacity in (("R1", "Room 101", 40), ("R2", "Room 202", 45), ("R3", "Room 303", 65)):
+                added = db.execute(
+                    """INSERT INTO rooms (id, name, capacity)
+                       SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM rooms WHERE id = ? COLLATE NOCASE)""",
+                    (room_id, name, capacity, room_id),
+                ).rowcount
+                if added:
+                    db.execute("INSERT INTO room_equipment VALUES (?, 'projector')", (room_id,))
+                    if room_id == "R3":
+                        db.execute("INSERT INTO room_equipment VALUES (?, 'computers')", (room_id,))
             courses = (
                 ("Software Design", "G1", 35, "MON09"),
                 ("Requirements Engineering", "G1", 30, "MON09"),
@@ -55,20 +58,15 @@ class TimetableService:
                 ("Software Testing", "G1", 38, "WED11"),
             )
             for index, (name, cohort, enrolment, preferred_slot) in enumerate(courses, 1):
-                lecturer, course, session = f"L{index}", f"C{index}", f"S{index}"
-                db.execute("INSERT INTO lecturers (id, name) VALUES (?, ?)", (lecturer, f"Lecturer {index}"))
+                course, session = f"C{index}", f"S{index}"
                 db.execute(
-                    "INSERT INTO courses (id, name, lecturer_id, cohort_id, enrolment) VALUES (?, ?, ?, ?, ?)",
-                    (course, name, lecturer, cohort, enrolment),
+                    "INSERT INTO courses (id, name, cohort_id, enrolment) VALUES (?, ?, ?, ?)",
+                    (course, name, cohort, enrolment),
                 )
                 db.execute("INSERT INTO sessions (id, course_id) VALUES (?, ?)", (session, course))
                 db.execute("INSERT INTO course_equipment VALUES (?, ?)", (course, "projector"))
                 if preferred_slot in available_slots:
                     db.execute("INSERT INTO course_preferences VALUES (?, ?, 2)", (course, preferred_slot))
-                db.executemany(
-                    "INSERT INTO lecturer_availability (lecturer_id, slot_id, allowed, preference) VALUES (?, ?, 1, ?)",
-                    [(lecturer, slot_id, 2 if slot_id == preferred_slot else 1) for slot_id in sorted(available_slots)],
-                )
             db.execute("INSERT INTO course_equipment VALUES ('C4', 'computers')")
         return None
 
@@ -79,10 +77,12 @@ class TimetableService:
                           s.weekday, s.start_minute, s.end_minute
                    FROM assignments a JOIN sessions se ON se.id = a.session_id
                    JOIN courses c ON c.id = se.course_id JOIN lecturers l ON l.id = a.lecturer_id
+                   JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER'
                    JOIN rooms r ON r.id = a.room_id JOIN cohorts g ON g.id = a.cohort_id
                    JOIN slots s ON s.id = a.slot_id
                    JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
                    WHERE a.state = 'PUBLISHED' AND r.operational = 1 AND s.enabled = 1
+                     AND a.lecturer_id = c.lecturer_id AND a.cohort_id = c.cohort_id
                      AND (? = '' OR a.cohort_id = ?)
                      AND la.allowed = 1
                      AND (? = '' OR l.id = ?)
@@ -110,10 +110,14 @@ class TimetableService:
                     )
                 ],
                 "timetable_lecturers": db.execute(
-                    """SELECT id, name FROM lecturers l
-                       WHERE EXISTS (SELECT 1 FROM assignments a WHERE a.lecturer_id = l.id AND a.state = 'PUBLISHED')
-                          OR (? AND EXISTS (SELECT 1 FROM users u WHERE u.id = l.user_id AND u.active = 1))
-                       ORDER BY name COLLATE NOCASE, id""",
+                    """SELECT l.id, l.name FROM lecturers l JOIN users u ON u.id = l.user_id
+                       WHERE u.role = 'LECTURER'
+                         AND ((? AND u.active = 1) OR EXISTS (
+                             SELECT 1 FROM assignments a JOIN sessions s ON s.id = a.session_id
+                             JOIN courses c ON c.id = s.course_id
+                             WHERE a.lecturer_id = l.id AND a.state = 'PUBLISHED' AND c.lecturer_id = l.id
+                         ))
+                       ORDER BY l.name COLLATE NOCASE, l.id""",
                     (manager,),
                 ).fetchall(),
             }
@@ -130,14 +134,13 @@ class TimetableService:
                     session_count=db.execute("SELECT count(*) FROM sessions").fetchone()[0],
                     publication=db.execute("SELECT max(version) FROM publications").fetchone()[0],
                     rooms=db.execute("SELECT id, name FROM rooms WHERE operational = 1 ORDER BY name").fetchall(),
-                    lecturers=db.execute("SELECT id, name FROM lecturers ORDER BY name").fetchall(),
                     account_lecturers=db.execute(
                         """SELECT l.id, l.name FROM lecturers l JOIN users u ON u.id = l.user_id
                            WHERE u.role = 'LECTURER' AND u.active = 1 ORDER BY l.name COLLATE NOCASE, l.id"""
                     ).fetchall(),
                     courses=db.execute(
-                        """SELECT c.id, c.name, l.name AS lecturer FROM courses c
-                           JOIN lecturers l ON l.id = c.lecturer_id ORDER BY c.name"""
+                        """SELECT c.id, c.name, coalesce(l.name, 'Unassigned') AS lecturer FROM courses c
+                           LEFT JOIN lecturers l ON l.id = c.lecturer_id AND l.user_id IS NOT NULL ORDER BY c.name"""
                     ).fetchall(),
                     slots=[
                         {"id": row["id"], "label": f"{DAYS[row['weekday'] - 1]} {format_slot_time(row['start_minute'])}"}

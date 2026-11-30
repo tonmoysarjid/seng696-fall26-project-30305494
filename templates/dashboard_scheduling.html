@@ -3,14 +3,8 @@
   <div class="panel-title">
     <div>
       <h2 id="scheduling-heading">Agent scheduling</h2>
-      <p>The Course Agent proposes a slot. The Lecturer and Room agents check it independently, then the Coordinator confirms or rejects it.</p>
+      <p>The Course Agent proposes a lecturer, cohort, room and time. The Lecturer and Room agents check availability, and the Coordinator checks for cohort conflicts before confirming.</p>
     </div>
-    {% if session_count %}
-    <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
-      <input type="hidden" name="action" value="schedule">
-      <button type="submit">Run scheduling</button>
-    </form>
-    {% endif %}
   </div>
   <p id="scheduling-run-status" class="scheduling-run-status" role="status" hidden></p>
   <div class="scheduling-workflow" aria-label="Live agent status">
@@ -25,6 +19,25 @@
   </div>
   <div id="scheduling-controls">
   {% if session_count %}
+  <section class="scheduling-lecturers" aria-labelledby="scheduling-run-title">
+    <h3 id="scheduling-run-title">Run scheduling</h3>
+    <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
+      <input type="hidden" name="action" value="schedule">
+      <p>Agents can fill in missing lecturers using availability and teaching load. Select the cohorts eligible to fill missing cohort assignments for this run.</p>
+      {% if cohorts %}
+      <fieldset class="slot-weekday-select">
+        <legend>Eligible cohorts</legend>
+        {% for cohort in cohorts %}
+        <label class="slot-weekday-choice">
+          <input type="checkbox" name="approved_cohorts" value="{{ cohort.id }}">
+          {{ cohort.name }}
+        </label>
+        {% endfor %}
+      </fieldset>
+      {% endif %}
+      <button type="submit">Run scheduling</button>
+    </form>
+  </section>
   <div class="dashboard-actions">
     {% if rooms %}
     <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
@@ -36,12 +49,12 @@
       <button type="submit" name="action" value="close_room">Close room and repair</button>
     </form>
     {% endif %}
-    {% if lecturers and slots %}
+    {% if account_lecturers and slots %}
     <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
       <label for="lecturer">Report lecturer unavailability</label>
       <select id="lecturer" name="lecturer_id" required>
         <option value="">Choose a lecturer</option>
-        {% for lecturer in lecturers %}<option value="{{ lecturer.id }}">{{ lecturer.name }}</option>{% endfor %}
+        {% for lecturer in account_lecturers %}<option value="{{ lecturer.id }}">{{ lecturer.name }}</option>{% endfor %}
       </select>
       <label for="slot">Unavailable time slot</label>
       <select id="slot" name="slot_id" required>
@@ -53,7 +66,7 @@
     {% endif %}
   </div>
   {% else %}
-  <p>Load five sample courses to try scheduling.</p>
+  <p>Load five sample courses to try agent scheduling with your lecturer accounts.</p>
   <form method="post" action="/dashboard">
     <button type="submit" name="action" value="seed">Load sample data</button>
   </form>

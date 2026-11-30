@@ -26,14 +26,20 @@ class CoordinatorAgent(MessageAgent):
         except TimeoutError:
             return {"error": "REPLY_TIMEOUT"}
 
-    async def schedule(self, close_room=None, withdraw=None, lecturer_assignment=None, slot_change=None):
+    async def schedule(
+        self, close_room=None, withdraw=None, lecturer_assignment=None, slot_change=None,
+        configuration_change=None, *, assign_missing=False, approved_cohorts=(),
+    ):
         async with self.scheduling:
-            repairs = (close_room, withdraw, lecturer_assignment, slot_change)
+            repairs = (close_room, withdraw, lecturer_assignment, slot_change, configuration_change)
             action = "repair" if any(option is not None for option in repairs) else "schedule"
             with self.track_activity(action):
-                return await self.run_schedule(*repairs)
+                return await self.run_schedule(*repairs, assign_missing=assign_missing, approved_cohorts=approved_cohorts)
 
-    async def run_schedule(self, close_room, withdraw, lecturer_assignment, slot_change):
+    async def run_schedule(
+        self, close_room, withdraw, lecturer_assignment, slot_change, configuration_change,
+        *, assign_missing, approved_cohorts,
+    ):
         await self.recover()
         if close_room is not None:
             response = await self.call(RESOURCES[1], "close", {"room_id": close_room})
@@ -44,6 +50,10 @@ class CoordinatorAgent(MessageAgent):
             if response.get("error"):
                 return response["error"]
         with self.database.transaction() as db:
+            if configuration_change is not None:
+                error = configuration_change(db)
+                if error:
+                    return error
             if slot_change is not None:
                 error = slot_change.apply(db)
                 if error:
@@ -64,15 +74,16 @@ class CoordinatorAgent(MessageAgent):
 
         for transaction_id in affected:
             await self.deliver_decision(transaction_id)
+        rank_options = {"assign_missing": assign_missing, "approved_cohorts": approved_cohorts}
         ranked = []
         for session in sessions:
-            reply = await self.call(COURSE, "rank", {"session_id": session["id"]})
+            reply = await self.call(COURSE, "rank", {"session_id": session["id"], **rank_options})
             ranked.append((session["id"], reply))
         ranked.sort(key=lambda entry: len(entry[1].get("candidates", [])))
         for session_id, reply in ranked:
             # Re-rank against holds committed for earlier sessions.
             if reply.get("candidates"):
-                reply = await self.call(COURSE, "rank", {"session_id": session_id})
+                reply = await self.call(COURSE, "rank", {"session_id": session_id, **rank_options})
             await self.schedule_session(epoch, session_id, reply)
         return None
 
@@ -99,7 +110,8 @@ class CoordinatorAgent(MessageAgent):
         attempts = 0
         cohort_conflicts = set()
         for candidate in reply.get("candidates", []):
-            if candidate["slot_id"] in cohort_conflicts:
+            cohort_slot = (candidate["cohort_id"], candidate["slot_id"])
+            if cohort_slot in cohort_conflicts:
                 continue
             if attempts == 3:
                 break
@@ -127,13 +139,13 @@ class CoordinatorAgent(MessageAgent):
                 ))
                 error = next((item["error"] for item in prepared if "error" in item), None)
 
-            self.record_decision(transaction_id, error)
+            error = self.record_decision(transaction_id, error)
             await self.deliver_decision(transaction_id)
             if not error:
                 return
             reasons.append(error)
             if error == "COHORT_BUSY":
-                cohort_conflicts.add(candidate["slot_id"])
+                cohort_conflicts.add(cohort_slot)
 
         if not reasons:
             reasons.append(reply.get("error", "NO_FEASIBLE_CANDIDATE"))
@@ -148,9 +160,11 @@ class CoordinatorAgent(MessageAgent):
         try:
             changed = self.database.execute(
                 """INSERT INTO group_reservations (transaction_id, cohort_id, slot_id, state)
-                   SELECT ?, c.cohort_id, ?, 'PREPARED' FROM sessions s JOIN courses c ON c.id = s.course_id
-                   WHERE s.id = ? AND c.cohort_id = ? AND c.lecturer_id = ?""",
-                (transaction_id, candidate["slot_id"], session_id, candidate["cohort_id"], candidate["lecturer_id"]),
+                   SELECT ?, ?, ?, 'PREPARED' FROM sessions s JOIN courses c ON c.id = s.course_id
+                   WHERE s.id = ? AND (c.cohort_id IS NULL OR c.cohort_id = ?)
+                                  AND (c.lecturer_id IS NULL OR c.lecturer_id = ?)""",
+                (transaction_id, candidate["cohort_id"], candidate["slot_id"], session_id,
+                 candidate["cohort_id"], candidate["lecturer_id"]),
             )
         except sqlite3.IntegrityError:
             return "COHORT_BUSY"
@@ -158,8 +172,10 @@ class CoordinatorAgent(MessageAgent):
 
     def record_decision(self, transaction_id, error):
         decision_id = str(uuid4())
-        outcome = "ABORT" if error else "COMMIT"
         with self.database.transaction() as db:
+            if not error:
+                error = self.confirm_course_assignments(db, transaction_id)
+            outcome = "ABORT" if error else "COMMIT"
             db.execute(
                 "INSERT INTO decisions (id, transaction_id, outcome, reason) VALUES (?, ?, ?, ?)",
                 (decision_id, transaction_id, outcome, error),
@@ -180,6 +196,41 @@ class CoordinatorAgent(MessageAgent):
                 )
             self.audit(db, transaction_id, outcome, error)
             self.enqueue(db, transaction_id, "decision")
+        return error
+
+    def confirm_course_assignments(self, db, transaction_id):
+        transaction = db.execute(
+            """SELECT c.id, c.lecturer_id, c.cohort_id, t.candidate
+               FROM scheduling_transactions t JOIN sessions s ON s.id = t.session_id
+               JOIN courses c ON c.id = s.course_id WHERE t.id = ?""",
+            (transaction_id,),
+        ).fetchone()
+        candidate = json.loads(transaction["candidate"])
+        lecturer_id, cohort_id = candidate["lecturer_id"], candidate["cohort_id"]
+        if transaction["lecturer_id"] not in (None, lecturer_id) or transaction["cohort_id"] not in (None, cohort_id):
+            return "COURSE_CHANGED"
+        assignments = []
+        if transaction["lecturer_id"] is None:
+            lecturer = db.execute(
+                """SELECT l.name FROM lecturers l JOIN users u ON u.id = l.user_id
+                   WHERE l.id = ? AND u.role = 'LECTURER' AND u.active = 1""", (lecturer_id,),
+            ).fetchone()
+            if lecturer is None:
+                return "LECTURER_ACCOUNT_UNAVAILABLE"
+            assignments.append(("LECTURER_ASSIGNED", lecturer["name"]))
+        if transaction["cohort_id"] is None:
+            cohort = db.execute("SELECT name FROM cohorts WHERE id = ?", (cohort_id,)).fetchone()
+            if cohort is None:
+                return "COHORT_UNAVAILABLE"
+            assignments.append(("COHORT_ASSIGNED", cohort["name"]))
+        if assignments:
+            db.execute(
+                "UPDATE courses SET lecturer_id = ?, cohort_id = ?, version = version + 1 WHERE id = ?",
+                (lecturer_id, cohort_id, transaction["id"]),
+            )
+            for event, name in assignments:
+                self.audit(db, transaction_id, event, name)
+        return None
 
     @staticmethod
     def enqueue(db, transaction_id, action):
@@ -237,17 +288,25 @@ class CoordinatorAgent(MessageAgent):
 
     def invalidate_disruptions(self, db, epoch):
         affected = db.execute(
-            """SELECT a.*, CASE WHEN ts.enabled = 0 THEN 'TIME_SLOT_REMOVED'
-                                WHEN c.lecturer_id <> a.lecturer_id THEN 'LECTURER_REASSIGNED'
+            """WITH checked AS (
+               SELECT a.*, CASE WHEN ts.enabled = 0 THEN 'TIME_SLOT_REMOVED'
+                                WHEN c.lecturer_id IS NOT a.lecturer_id THEN 'LECTURER_REASSIGNED'
+                                WHEN c.cohort_id IS NOT a.cohort_id THEN 'COHORT_REASSIGNED'
                                 WHEN r.operational = 0 THEN 'ROOM_CLOSED'
-                                ELSE 'LECTURER_UNAVAILABLE' END AS reason
+                                WHEN r.capacity < c.enrolment THEN 'ROOM_CAPACITY'
+                                WHEN EXISTS (
+                                    SELECT equipment_name FROM course_equipment WHERE course_id = c.id
+                                    EXCEPT SELECT equipment_name FROM room_equipment WHERE room_id = r.id
+                                ) THEN 'ROOM_EQUIPMENT'
+                                WHEN coalesce(la.allowed, 0) = 0 THEN 'LECTURER_UNAVAILABLE'
+                           END AS reason
                FROM assignments a JOIN rooms r ON r.id = a.room_id
                JOIN sessions s ON s.id = a.session_id JOIN courses c ON c.id = s.course_id
                JOIN slots ts ON ts.id = a.slot_id
                LEFT JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
                WHERE a.state IN ('COMMITTED', 'PUBLISHED')
-                 AND (ts.enabled = 0 OR c.lecturer_id <> a.lecturer_id
-                      OR r.operational = 0 OR coalesce(la.allowed, 0) = 0)"""
+               )
+               SELECT * FROM checked WHERE reason IS NOT NULL"""
         ).fetchall()
         for assignment in affected:
             transaction_id = assignment["transaction_id"]

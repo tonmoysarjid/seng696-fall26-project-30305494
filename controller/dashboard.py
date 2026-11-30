@@ -27,7 +27,10 @@ class DashboardController:
         if action == "seed":
             error = self.timetable.load_demo()
         elif action == "schedule":
-            error = await self.coordinator.schedule()
+            approved_cohorts = form.getall("approved_cohorts", [])
+            if any(not isinstance(cohort, str) or not cohort for cohort in approved_cohorts):
+                return self.context(request, error="Choose valid cohorts for automatic assignment.")
+            error = await self.coordinator.schedule(assign_missing=True, approved_cohorts=approved_cohorts)
         elif action == "assign_lecturer" and all(
             isinstance(form.get(key), str) and form[key] for key in ("course_id", "lecturer_id")
         ):

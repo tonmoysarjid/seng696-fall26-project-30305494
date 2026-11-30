@@ -20,7 +20,15 @@
     <a href="{{ '/dashboard' if workspace_page else '' }}#scheduling"{% if not workspace_page %} data-panel-link{% endif %}>Scheduling</a>
     <a href="{{ '/dashboard' if workspace_page else '' }}#unresolved"{% if not workspace_page %} data-panel-link{% endif %}>Unresolved courses</a>
     <a href="{{ '/dashboard' if workspace_page else '' }}#activity"{% if not workspace_page %} data-panel-link{% endif %}>Agent activity</a>
-    <a href="/timeslots"{% if workspace_page == "timeslots" %} aria-current="page"{% endif %}>Timeslots</a>
+    <details class="workspace-configure" open>
+      <summary>Configure</summary>
+      <div class="workspace-subnav">
+        <a href="/courses"{% if workspace_page == "courses" %} aria-current="page"{% endif %}>Courses</a>
+        <a href="/cohorts"{% if workspace_page == "cohorts" %} aria-current="page"{% endif %}>Cohorts</a>
+        <a href="/rooms"{% if workspace_page == "rooms" %} aria-current="page"{% endif %}>Rooms</a>
+        <a href="/timeslots"{% if workspace_page == "timeslots" %} aria-current="page"{% endif %}>Timeslots</a>
+      </div>
+    </details>
     {% endif %}
     {% if workspace_user.role == "SUPERADMIN" %}
     <a href="/agents"{% if workspace_page == "agents" %} aria-current="page"{% endif %}>Live agent monitor</a>

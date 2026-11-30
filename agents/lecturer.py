@@ -28,11 +28,14 @@ class LecturerAgent(ResourceAgent):
         lecturer = db.execute(
             """
             SELECT l.id, l.version, a.allowed FROM sessions s
-            JOIN courses c ON c.id = s.course_id JOIN lecturers l ON l.id = c.lecturer_id
+            JOIN courses c ON c.id = s.course_id
+            JOIN lecturers l ON l.id = ? AND (c.lecturer_id IS NULL OR c.lecturer_id = l.id)
+            JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER'
+                        AND (c.lecturer_id IS NOT NULL OR u.active = 1)
             LEFT JOIN lecturer_availability a ON a.lecturer_id = l.id AND a.slot_id = ?
             WHERE s.id = ?
             """,
-            (candidate["slot_id"], session_id),
+            (candidate["lecturer_id"], candidate["slot_id"], session_id),
         ).fetchone()
         if not lecturer or lecturer["id"] != candidate["lecturer_id"]:
             return "INVALID_LECTURER"

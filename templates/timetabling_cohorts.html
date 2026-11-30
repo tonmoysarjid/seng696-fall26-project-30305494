@@ -1,0 +1,58 @@
+{% extends "timetabling_workspace.html" %}
+{% set workspace_page = "cohorts" %}
+{% set workspace_title = "Edit cohort" if editing else "Add a cohort" if creating else "Cohorts" %}
+{% set workspace_target = "cohort-management" %}
+
+{% block title %}{{ workspace_title }}{% endblock %}
+{% block workspace_content %}
+{% if creating or editing %}
+<section id="cohort-management" class="dashboard-panel workspace-user-panel" tabindex="-1" aria-labelledby="cohort-heading">
+  <a href="/cohorts">Back to cohorts</a>
+  <h1 id="cohort-heading">{{ workspace_title }}</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/cohorts">
+    <label for="cohort-code">Cohort code</label>
+    {% if editing %}
+    <input type="hidden" name="edit_id" value="{{ code }}">
+    <input id="cohort-code" value="{{ code }}" readonly>
+    {% else %}
+    <input id="cohort-code" name="code" value="{{ code | default('') }}" maxlength="32" required>
+    {% endif %}
+    <label for="cohort-name">Entry session</label>
+    <select id="cohort-name" name="name" required>
+      <option value="">Choose when the cohort started</option>
+      {% for session in entry_sessions %}
+      <option value="{{ session }}"{% if name == session %} selected{% endif %}>{{ session }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">{{ "Save changes" if editing else "Add cohort" }}</button>
+  </form>
+</section>
+{% else %}
+<section id="cohort-management" class="dashboard-panel workspace-user-list" tabindex="-1" aria-labelledby="cohort-heading">
+  <header class="workspace-user-heading">
+    <h1 id="cohort-heading">Cohorts</h1>
+    <a class="workspace-primary-link" href="/cohorts?view=create">Add a cohort</a>
+  </header>
+  {% if created %}<p class="success" role="status">Cohort added.</p>{% elif updated %}<p class="success" role="status">Cohort updated.</p>{% endif %}
+  {% if cohorts %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Entry session</th><th scope="col">Current study year</th><th scope="col">Courses</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+        {% for cohort in cohorts %}
+        <tr>
+          <th scope="row">{{ cohort.id }}</th><td>{{ cohort.name }}</td>
+          <td>{{ cohort.year_label }}</td><td>{{ cohort.course_count }}</td>
+          <td><a class="workspace-user-edit" href="/cohorts?view=edit&amp;id={{ cohort.id | urlencode }}" aria-label="Edit {{ cohort.name }}">Edit</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>No cohorts yet.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

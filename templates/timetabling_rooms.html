@@ -1,0 +1,74 @@
+{% extends "timetabling_workspace.html" %}
+{% set workspace_page = "rooms" %}
+{% set workspace_title = "Edit room" if editing else "Add a room" if creating else "Rooms" %}
+{% set workspace_target = "room-management" %}
+
+{% block title %}{{ workspace_title }}{% endblock %}
+{% block workspace_content %}
+{% if creating or editing %}
+<section id="room-management" class="dashboard-panel workspace-user-panel" tabindex="-1" aria-labelledby="room-heading">
+  <a href="/rooms">Back to rooms</a>
+  <h1 id="room-heading">{{ workspace_title }}</h1>
+  {% if editing %}<p>The agents will try to move any published classes the room can no longer host.</p>{% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/rooms">
+    <label for="room-code">Room code</label>
+    {% if editing %}
+    <input type="hidden" name="edit_id" value="{{ code }}">
+    <input id="room-code" value="{{ code }}" readonly>
+    {% else %}
+    <input id="room-code" name="code" value="{{ code | default('') }}" maxlength="32" required>
+    {% endif %}
+    <label for="room-name">Room name</label>
+    <input id="room-name" name="name" value="{{ name | default('') }}" maxlength="120" required>
+    <label for="room-capacity">Capacity</label>
+    <input id="room-capacity" name="capacity" type="number" min="1" step="1" value="{{ capacity | default('') }}" required>
+    {% if editing %}
+    <label for="room-status">Status</label>
+    <select id="room-status" name="operational" required>
+      <option value="1"{% if operational %} selected{% endif %}>Open</option>
+      <option value="0"{% if not operational %} selected{% endif %}>Closed</option>
+    </select>
+    {% endif %}
+    {% if equipment %}
+    <fieldset class="slot-weekday-select">
+      <legend>Equipment</legend>
+      {% for item in equipment %}
+      <label class="slot-weekday-choice">
+        <input type="checkbox" name="equipment" value="{{ item }}"{% if selected is defined and item in selected %} checked{% endif %}>
+        <span>{{ item | title }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    {% endif %}
+    <button type="submit">{{ "Save changes" if editing else "Add room" }}</button>
+  </form>
+</section>
+{% else %}
+<section id="room-management" class="dashboard-panel workspace-user-list" tabindex="-1" aria-labelledby="room-heading">
+  <header class="workspace-user-heading">
+    <h1 id="room-heading">Rooms</h1>
+    <a class="workspace-primary-link" href="/rooms?view=create">Add a room</a>
+  </header>
+  {% if created %}<p class="success" role="status">Room added. The scheduler can now use it.</p>{% elif updated %}<p class="success" role="status">Room updated.</p>{% endif %}
+  {% if rooms %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Room</th><th scope="col">Capacity</th><th scope="col">Equipment</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+        {% for room in rooms %}
+        <tr>
+          <th scope="row">{{ room.id }}</th><td>{{ room.name }}</td><td>{{ room.capacity }}</td>
+          <td>{{ room.equipment or "—" }}</td><td>{{ "Open" if room.operational else "Closed" }}</td>
+          <td><a class="workspace-user-edit" href="/rooms?view=edit&amp;id={{ room.id | urlencode }}" aria-label="Edit {{ room.id }}">Edit</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>No rooms yet.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
