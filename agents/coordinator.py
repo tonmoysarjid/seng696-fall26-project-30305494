@@ -29,16 +29,16 @@ class CoordinatorAgent(MessageAgent):
 
     async def schedule(
         self, close_room=None, withdraw=None, lecturer_assignment=None, slot_change=None,
-        configuration_change=None, *, assign_missing=False, approved_cohorts=(),
+        configuration_change=None, *, availability=None, assign_missing=False, approved_cohorts=(),
     ):
         async with self.scheduling:
-            repairs = (close_room, withdraw, lecturer_assignment, slot_change, configuration_change)
+            repairs = (close_room, withdraw, lecturer_assignment, slot_change, configuration_change, availability)
             action = "repair" if any(option is not None for option in repairs) else "schedule"
             with self.track_activity(action):
                 return await self.run_schedule(*repairs, assign_missing=assign_missing, approved_cohorts=approved_cohorts)
 
     async def run_schedule(
-        self, close_room, withdraw, lecturer_assignment, slot_change, configuration_change,
+        self, close_room, withdraw, lecturer_assignment, slot_change, configuration_change, availability,
         *, assign_missing, approved_cohorts,
     ):
         await self.recover()
@@ -48,6 +48,10 @@ class CoordinatorAgent(MessageAgent):
                 return response["error"]
         if withdraw is not None:
             response = await self.call(RESOURCES[0], "withdraw", withdraw)
+            if response.get("error"):
+                return response["error"]
+        if availability is not None:
+            response = await self.call(RESOURCES[0], "set_availability", availability)
             if response.get("error"):
                 return response["error"]
         with self.database.transaction() as db:
@@ -278,6 +282,18 @@ class CoordinatorAgent(MessageAgent):
                 )
                 db.execute("UPDATE sessions SET state = 'CONFIRMED' WHERE id = ?", (assignment["session_id"],))
                 self.audit(db, transaction_id, "PUBLISHED")
+
+    async def recover_at_startup(self):
+        affected = self.database.query(
+            """SELECT 1 FROM assignments a
+               LEFT JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
+               WHERE a.state IN ('COMMITTED', 'PUBLISHED') AND coalesce(la.allowed, 0) = 0
+               LIMIT 1"""
+        )
+        if affected:
+            await self.schedule()
+        else:
+            await self.recover()
 
     async def recover(self):
         abandoned = self.database.query(

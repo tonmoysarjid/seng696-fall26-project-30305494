@@ -18,7 +18,7 @@
         {% if session_count %}
         <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
           <input type="hidden" name="action" value="schedule">
-          <p>Agents choose active lecturers based on availability and teaching load. Existing assignments are kept.</p>
+          <p>Agents balance teaching load across active lecturers and use only the time slots lecturers select in My availability.</p>
           <p><a href="/cohorts">Current term</a> {{ academic_term }}</p>
           {% if scheduling_cohorts %}
           <fieldset class="scheduling-cohorts">

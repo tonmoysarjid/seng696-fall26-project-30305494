@@ -28,6 +28,7 @@ ACTION_LABELS = {
     "cancel": "Releasing a reservation",
     "close": "Recording a room closure",
     "withdraw": "Updating lecturer availability",
+    "set_availability": "Updating lecturer availability",
     "schedule": "Coordinating a scheduling run",
     "repair": "Coordinating a timetable repair",
 }

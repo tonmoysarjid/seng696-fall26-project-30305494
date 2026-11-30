@@ -25,7 +25,7 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     courses = CoursesController(CourseService(timetable.database), coordinator)
     rooms = RoomsController(RoomService(timetable.database), coordinator)
     cohorts = CohortsController(CohortService(timetable.database), coordinator)
-    lecturers = LecturersController(LecturerService(timetable.database))
+    lecturers = LecturersController(LecturerService(timetable.database), coordinator)
     web_app.app.middlewares.append(controller.protect_browser_routes)
     web_app.add_get("/", agent_directory.cover, "timetabling_home.html")
     web_app.add_get("/login", controller.login_page, LOGIN_TEMPLATE)
@@ -40,6 +40,8 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     web_app.add_get("/cohorts", cohorts.page, "timetabling_cohorts.html")
     web_app.add_post("/cohorts", cohorts.save, "timetabling_cohorts.html")
     web_app.add_get("/lecturers", lecturers.page, "timetabling_lecturers.html")
+    web_app.add_get("/availability", lecturers.availability_page, "timetabling_availability.html")
+    web_app.add_post("/availability", lecturers.save_availability, "timetabling_availability.html")
     for path in ("/timeslots", "/configure"):
         web_app.add_get(path, configuration.page, "timetabling_timeslots.html")
         web_app.add_post(path, configuration.update, "timetabling_timeslots.html")

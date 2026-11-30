@@ -16,6 +16,9 @@
   <nav class="workspace-nav" aria-label="Dashboard">
     <a href="{{ '/dashboard' if workspace_page else '' }}#overview"{% if not workspace_page %} data-panel-link{% endif %}>Overview</a>
     <a href="{{ '/dashboard' if workspace_page else '' }}#timetable"{% if not workspace_page %} data-panel-link{% endif %}>Published timetable</a>
+    {% if workspace_user.role == "LECTURER" %}
+    <a href="/availability"{% if workspace_page == "availability" %} aria-current="page"{% endif %}>My availability</a>
+    {% endif %}
     {% if workspace_manager %}
     <a href="{{ '/dashboard' if workspace_page else '' }}#scheduling"{% if not workspace_page %} data-panel-link{% endif %}>Scheduling</a>
     <a href="{{ '/dashboard' if workspace_page else '' }}#unresolved"{% if not workspace_page %} data-panel-link{% endif %}>Unresolved courses</a>

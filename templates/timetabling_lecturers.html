@@ -10,12 +10,12 @@
     <h1 id="lecturer-heading">Lecturers</h1>
     <a class="workspace-primary-link" href="/users">Manage accounts</a>
   </header>
-  <p>Scheduling agents can choose active lecturers when a course has no lecturer assigned.</p>
+  <p>Lecturers select their teaching times in My availability. Scheduling agents use only the slots they mark available.</p>
   {% if lecturers %}
   <div class="table-scroll">
     <table>
       <thead>
-        <tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Assigned courses</th></tr>
+        <tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Assigned courses</th><th scope="col">Availability</th></tr>
       </thead>
       <tbody>
         {% for lecturer in lecturers %}
@@ -24,6 +24,29 @@
           <td>{{ lecturer.email }}</td>
           <td><span class="lecturer-status{% if lecturer.active %} is-active{% endif %}">{{ "Active" if lecturer.active else "Inactive" }}</span></td>
           <td>{{ lecturer.course_count }}</td>
+          <td class="lecturer-availability">
+            {% if lecturer.slot_count %}
+            <span>{{ lecturer.available | length }} of {{ lecturer.slot_count }} slots available</span>
+            {% if lecturer.available %}
+            <details open>
+              <summary class="available-times">Available times</summary>
+              <ul>
+                {% for slot in lecturer.available %}<li>{{ slot }}</li>{% endfor %}
+              </ul>
+            </details>
+            {% endif %}
+            {% if lecturer.unavailable %}
+            <details>
+              <summary>{{ lecturer.unavailable | length }} unavailable {{ "slot" if lecturer.unavailable | length == 1 else "slots" }}</summary>
+              <ul>
+                {% for slot in lecturer.unavailable %}<li>{{ slot }}</li>{% endfor %}
+              </ul>
+            </details>
+            {% endif %}
+            {% else %}
+            <span>No time slots configured</span>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>

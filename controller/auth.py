@@ -21,8 +21,9 @@ class AuthController:
         spade_route = request.path == "/spade" or request.path.startswith("/spade/")
         users_route = request.path == "/users" or request.path.startswith("/users/")
         configuration_route = request.path in {"/timeslots", "/configure", "/courses", "/rooms", "/cohorts", "/lecturers"}
+        availability_route = request.path == "/availability"
         superadmin_route = spade_route or request.path in {"/agents", "/agents/", "/agents/activity"}
-        if request.path in {"/dashboard", "/dashboard/agents", "/account/password"} or superadmin_route or users_route or configuration_route:
+        if request.path in {"/dashboard", "/dashboard/agents", "/account/password"} or superadmin_route or users_route or configuration_route or availability_route:
             token = request.cookies.get(SESSION_COOKIE)
             user = await asyncio.to_thread(self.auth.session_user, token) if token else None
             if user is None:
@@ -30,6 +31,8 @@ class AuthController:
             if superadmin_route and user["role"] != "SUPERADMIN":
                 raise web.HTTPForbidden()
             if (users_route or configuration_route) and user["role"] not in {"ADMIN", "SUPERADMIN"}:
+                raise web.HTTPForbidden()
+            if availability_route and user["role"] != "LECTURER":
                 raise web.HTTPForbidden()
             if request.path in {"/spade", "/spade/"}:
                 return web.HTTPSeeOther("/agents")

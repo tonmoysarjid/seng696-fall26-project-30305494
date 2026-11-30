@@ -29,7 +29,7 @@ async def run_timetabling(database, project_dir):
         for agent in agents:
             await agent.start()
             started.append(agent)
-        await coordinator.recover()
+        await coordinator.recover_at_startup()
         register_web_routes(coordinator.web, AuthService(database), TimetableService(database), coordinator, agents)
         coordinator.web.app.router.add_static("/assets", project_dir / "assets")
         await coordinator.web.start(

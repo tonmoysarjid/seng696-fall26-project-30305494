@@ -25,6 +25,7 @@ SCHEMA_FILES = (
     "three_academic_terms.sql",
     "short_cohort_codes.sql",
     "fall_winter_terms.sql",
+    "lecturer_availability_opt_in.sql",
 )
 TABLE_REBUILDS = ("configurable_time_slots.sql", "course_lecturer_accounts.sql", "optional_course_cohort.sql")
 

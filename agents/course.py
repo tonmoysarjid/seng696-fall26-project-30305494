@@ -5,16 +5,20 @@ from uuid import uuid4
 from agents.messaging import MessageAgent
 from services.cohorts import can_assign_cohort, cohort_study_year, current_term
 
-CANDIDATES_SQL = """
-SELECT s.id AS slot_id, r.id AS room_id, l.id AS lecturer_id, g.id AS cohort_id,
-       r.version AS room_version, l.version AS lecturer_version
+AVAILABLE_LECTURER_SLOTS = """
 FROM sessions s0 JOIN courses c ON c.id = s0.course_id
 JOIN lecturers l ON (l.id = c.lecturer_id OR (c.lecturer_id IS NULL AND ?))
 JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER'
              AND (c.lecturer_id IS NOT NULL OR u.active = 1)
-JOIN cohorts g ON (g.id = c.cohort_id OR (c.cohort_id IS NULL AND g.id IN (SELECT value FROM json_each(?))))
 JOIN lecturer_availability a ON a.lecturer_id = l.id AND a.allowed = 1
 JOIN slots s ON s.id = a.slot_id AND s.enabled = 1
+"""
+
+CANDIDATES_SQL = f"""
+SELECT s.id AS slot_id, r.id AS room_id, l.id AS lecturer_id, g.id AS cohort_id,
+       r.version AS room_version, l.version AS lecturer_version
+{AVAILABLE_LECTURER_SLOTS}
+JOIN cohorts g ON (g.id = c.cohort_id OR (c.cohort_id IS NULL AND g.id IN (SELECT value FROM json_each(?))))
 JOIN rooms r ON r.operational = 1 AND r.capacity >= c.enrolment
 LEFT JOIN course_preferences p ON p.course_id = c.id AND p.slot_id = s.id
 WHERE s0.id = ?
@@ -77,6 +81,10 @@ class CourseAgent(MessageAgent):
                     year = f" Year {target_year}" if target_year is not None else ""
                     return {"error": f"No eligible{year} cohort for {term}"}
             options = self.database.query(CANDIDATES_SQL, (assign_missing, json.dumps(approved_cohorts), session_id))
+            if not options and not self.database.query(
+                f"SELECT 1 {AVAILABLE_LECTURER_SLOTS} WHERE s0.id = ? LIMIT 1", (assign_missing, session_id)
+            ):
+                return {"error": "LECTURER_AVAILABILITY_REQUIRED"}
             return {"candidates": [dict(row) for row in options]}
         if action == "propose":
             self.database.execute(

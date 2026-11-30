@@ -9,6 +9,7 @@ SCHEDULING_ISSUES = {
     "COURSE_CHANGED": "The course changed during scheduling. Review it and run scheduling again.",
     "LECTURER_ACCOUNT_UNAVAILABLE": "The proposed lecturer account is inactive or unavailable.",
     "LECTURER_ASSIGNMENT_REQUIRED": "Run scheduling to let the agents choose an active lecturer, or assign one on the course.",
+    "LECTURER_AVAILABILITY_REQUIRED": "No eligible lecturer has marked a time slot available in My availability.",
     "LECTURER_BUSY": "The proposed lecturer already has a class in that slot.",
     "LECTURER_UNAVAILABLE": "The proposed lecturer is unavailable in that slot.",
     "NO_FEASIBLE_CANDIDATE": "No combination of lecturer, cohort, room and time met the course requirements.",

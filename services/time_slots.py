@@ -40,15 +40,7 @@ class SlotChange:
             (new_slot, self.weekday, self.start_minute, end),
         )
         if current:
-            # Keep the original slot on historical records and carry its settings to the replacement.
-            db.execute(
-                """INSERT INTO lecturer_availability (lecturer_id, slot_id, allowed, preference, version)
-                   SELECT lecturer_id, ?, allowed, preference, version
-                   FROM lecturer_availability WHERE slot_id = ?
-                   ON CONFLICT(lecturer_id, slot_id) DO UPDATE SET
-                       allowed = excluded.allowed, preference = excluded.preference, version = excluded.version""",
-                (new_slot, self.slot_id),
-            )
+            # A different time needs fresh lecturer consent. Retain the other slot settings.
             db.execute(
                 """INSERT INTO course_preferences (course_id, slot_id, preference)
                    SELECT course_id, ?, preference FROM course_preferences WHERE slot_id = ?""",
