@@ -140,9 +140,15 @@ document.addEventListener("submit", async (event) => {
   if (runningJob) return;
   runningJob = true;
   const payload = new FormData(form, event.submitter);
+  const submitter = event.submitter;
+  const restoreFocus = submitter === document.activeElement;
+  submitter?.classList.add("is-submitting");
   const buttons = [...document.querySelectorAll("[data-agent-job] button[type=submit]")];
   buttons.forEach((button) => { button.disabled = true; });
   const status = document.getElementById(form.dataset.statusTarget);
+  for (const other of document.querySelectorAll("#scheduling-run-status, #scheduling-repair-status")) {
+    if (other !== status) other.hidden = true;
+  }
   status.hidden = false;
   status.textContent = "Scheduling is running. Watch the agent cards for updates.";
   void refreshAgents();
@@ -170,7 +176,8 @@ document.addEventListener("submit", async (event) => {
       if (!filtered.ok || filtered.redirected) throw new Error();
       updated = parser.parseFromString(await filtered.text(), "text/html");
     }
-    const selectors = [".workspace-metrics", "#scheduling-controls", "#unresolved", "#activity"];
+    const selectedCohorts = new Set([...document.querySelectorAll("#scheduling-controls input:checked")].map((input) => input.value));
+    const selectors = [".workspace-metrics", "#scheduling-metrics", "#scheduling-controls", "#scheduling-repairs", "#unresolved", "#activity"];
     if (filterRequest) {
       void filterTimetable(document.querySelector("[data-timetable-filter]"));
     } else {
@@ -181,13 +188,25 @@ document.addEventListener("submit", async (event) => {
       const next = updated.querySelector(selector);
       if (current && next) current.replaceChildren(...next.childNodes);
     }
+    for (const input of document.querySelectorAll("#scheduling-controls input[name=approved_cohorts]")) {
+      input.checked = selectedCohorts.has(input.value);
+    }
     showTimetableView();
-    status.textContent = "Scheduling finished. Open Published timetable to see the result.";
+    const unresolved = updated.querySelectorAll("#unresolved li").length;
+    status.textContent = unresolved
+      ? `Scheduling finished. ${unresolved} ${unresolved === 1 ? "course needs" : "courses need"} review under Unresolved.`
+      : "Scheduling finished. View the result in Published timetable.";
   } catch {
     status.textContent = "Could not load the scheduling result. Refresh the dashboard to check the timetable.";
   } finally {
     runningJob = false;
     buttons.forEach((button) => { button.disabled = false; });
+    submitter?.classList.remove("is-submitting");
+    if (restoreFocus && document.activeElement === document.body) {
+      const replacement = submitter.isConnected ? submitter : [...document.querySelectorAll("[data-agent-job] button")]
+        .find((button) => button.form.dataset.statusTarget === form.dataset.statusTarget && button.value === submitter.value);
+      replacement?.focus({ preventScroll: true });
+    }
     void refreshAgents();
   }
 });

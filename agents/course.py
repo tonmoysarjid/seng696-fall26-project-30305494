@@ -3,6 +3,7 @@ import json
 from uuid import uuid4
 
 from agents.messaging import MessageAgent
+from services.cohorts import can_assign_cohort, cohort_study_year, current_term
 
 CANDIDATES_SQL = """
 SELECT s.id AS slot_id, r.id AS room_id, l.id AS lecturer_id, g.id AS cohort_id,
@@ -49,7 +50,7 @@ class CourseAgent(MessageAgent):
         if action == "rank":
             session_id = data["session_id"]
             courses = self.database.query(
-                """SELECT c.lecturer_id, c.cohort_id FROM sessions s JOIN courses c ON c.id = s.course_id
+                """SELECT c.lecturer_id, c.cohort_id, c.target_year FROM sessions s JOIN courses c ON c.id = s.course_id
                    WHERE s.id = ?""",
                 (session_id,),
             )
@@ -60,8 +61,21 @@ class CourseAgent(MessageAgent):
             approved_cohorts = data.get("approved_cohorts", [])
             if course["lecturer_id"] is None and not assign_missing:
                 return {"error": "LECTURER_ASSIGNMENT_REQUIRED"}
-            if course["cohort_id"] is None and not approved_cohorts:
-                return {"error": "COHORT_APPROVAL_REQUIRED"}
+            if course["cohort_id"] is None:
+                target_year = course["target_year"]
+                if not approved_cohorts and (target_year is None or not assign_missing):
+                    return {"error": "COHORT_APPROVAL_REQUIRED"}
+                with self.database.transaction(write=False) as db:
+                    term = current_term(db)
+                    approved_cohorts = [
+                        row["id"] for row in db.execute("SELECT id, name FROM cohorts")
+                        if (not approved_cohorts or row["id"] in approved_cohorts)
+                        and can_assign_cohort(row["name"], term)
+                        and (target_year is None or cohort_study_year(row["name"], term) == target_year)
+                    ]
+                if not approved_cohorts:
+                    year = f" Year {target_year}" if target_year is not None else ""
+                    return {"error": f"No eligible{year} cohort for {term}"}
             options = self.database.query(CANDIDATES_SQL, (assign_missing, json.dumps(approved_cohorts), session_id))
             return {"candidates": [dict(row) for row in options]}
         if action == "propose":

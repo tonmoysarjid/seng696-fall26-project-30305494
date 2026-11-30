@@ -199,17 +199,8 @@
 .workspace-user-panel h1 { margin: 0 0 1.25rem; }
 .workspace-user-panel select { width: 100%; }
 
-.agent-workspace-heading {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: .75rem 1rem;
-}
 .agent-workspace-heading h2 { margin-bottom: .25rem; }
-.agent-workspace-heading p, #agent-run-status { margin: 0; color: #4c6273; }
-#agent-run-status { margin-top: .75rem; }
-.agent-workspace-heading button:disabled { opacity: .65; cursor: progress; }
+.agent-workspace-heading p { margin: 0; color: #4c6273; }
 
 #dashboard-agent-grid { align-items: start; }
 #dashboard-agent-grid .agent-card { display: block; padding: 0; cursor: auto; }
@@ -231,6 +222,7 @@
 .workspace-content > .workspace-user-list { margin-top: 0; }
 .workspace-user-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
 .workspace-user-heading h1 { margin: 0; }
+.course-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
 .workspace-primary-link {
   display: inline-block;
   padding: .55rem .9rem;
@@ -254,44 +246,143 @@
 .workspace-user-edit:hover { background: #e2f2ed; }
 .workspace-password-reset { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #dce4eb; }
 
-.scheduling-lecturers { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #dce4eb; }
-.scheduling-lecturers h3 { margin: 0 0 .75rem; }
-.scheduling-lecturers select { width: min(100%, 26rem); }
-.scheduling-lecturers p { margin: 0 0 .75rem; color: #4c6273; }
+.cohort-term-settings { padding: 1rem; margin-bottom: 1rem; border: 1px solid #cfdce5; border-radius: .65rem; background: #f8fafc; }
+.cohort-term-settings p { margin: .35rem 0 .75rem; color: #4c6273; }
+.cohort-term-settings form { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: end; }
+.cohort-term-settings :is(select, input) { width: 100%; margin: 0; background: #fff; }
 
 .panel-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .panel-title h2 { margin: 0; }
 .panel-title p { margin: .4rem 0 0; color: #4c6273; max-width: 64ch; }
-.scheduling-run-status { margin: .85rem 0 0; padding: .55rem .75rem; background: #eff8f6; border-radius: .45rem; color: #20554c; }
 [data-agent-job] button:disabled { opacity: .65; cursor: progress; }
 
-.scheduling-workflow {
+.scheduling-panel {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: .7rem;
-  margin: 1rem 0 1.25rem;
+  gap: 1.2rem;
+  container: scheduling / inline-size;
 }
+.scheduling-panel[hidden] { display: none; }
 
+.scheduling-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: clamp(1rem, 3vw, 1.85rem);
+  border-radius: .85rem;
+  background: linear-gradient(115deg, #17273a, #224953);
+  color: #fff;
+}
+.scheduling-header h2 { margin: 0; font-size: clamp(1.5rem, 3vw, 2rem); }
+.scheduling-header p { margin: .35rem 0 0; max-width: 50ch; color: #dcebee; }
+.scheduling-metrics { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0; }
+.scheduling-metrics div { padding: .45rem .8rem; border: 1px solid #6c9199; border-radius: .55rem; }
+.scheduling-metrics dt { color: #dcebee; font-size: .8rem; }
+.scheduling-metrics dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
+.scheduling-metrics a { color: inherit; text-underline-offset: .2em; }
+
+.scheduling-main { display: grid; align-items: start; gap: 1rem; }
+.scheduling-card {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #cfdce5;
+  border-radius: .8rem;
+  background: #fff;
+}
+.scheduling-run { border-top: 3px solid #258574; }
+.scheduling-card h3, .scheduling-card h4, .scheduling-section-heading h3 { margin: 0; }
+.scheduling-run p, .scheduling-repair-help { margin: .45rem 0 .85rem; color: #4c6273; }
+.scheduling-cohorts { min-width: 0; margin: 0 0 .9rem; padding: 0; border: 0; }
+.scheduling-cohorts legend { padding: 0; font-weight: 700; }
+.scheduling-cohorts p { margin: .15rem 0 .5rem; font-size: .875rem; }
+.scheduling-cohort-options { display: flex; flex-wrap: wrap; gap: .4rem; }
+.scheduling-cohort-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 0;
+  padding: .4rem .65rem;
+  border: 1px solid #cfdce5;
+  border-radius: .5rem;
+  background: #f4f7f9;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.scheduling-cohort-options label:has(input:checked) { border-color: #6ca99d; background: #def2ec; }
+.scheduling-cohort-options input { width: 1rem; height: 1rem; margin: 0; accent-color: #13695c; }
+.scheduling-run .scheduling-run-status, #scheduling-repair-status {
+  margin: .85rem 0 0;
+  padding: .55rem .75rem;
+  border-radius: .45rem;
+  background: #e8f3ef;
+  color: #20554c;
+}
+#scheduling-repair-status { margin: -.45rem 0 0; }
+
+.scheduling-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem .8rem;
+  margin-bottom: .75rem;
+}
+.scheduling-section-heading a { font-size: .875rem; text-underline-offset: .18em; }
+.scheduling-workflow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
 .workflow-agent {
   min-width: 0;
   padding: .65rem;
-  border: 1px solid #cfd9e2;
-  border-top: 3px solid var(--agent-ink);
+  border: 1px solid #dce5eb;
+  border-inline-start: 3px solid var(--agent-ink);
   border-radius: .65rem;
-  background: #fff;
+  background: #f8fafc;
+  overflow-wrap: anywhere;
 }
-.workflow-agent .agent-portrait { height: 4rem; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.workflow-agent .agent-robot { scale: .72; }
-.workflow-agent h3 { margin: .55rem 0 .1rem; font-size: .9rem; overflow-wrap: anywhere; }
+.workflow-agent header { display: flex; align-items: center; gap: .6rem; }
+.workflow-agent .agent-portrait {
+  width: 3.75rem;
+  height: 3.75rem;
+  flex: 0 0 auto;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  border-radius: .55rem;
+}
+.workflow-agent .agent-robot { scale: .62; }
+.workflow-agent h4 { font-size: .9rem; }
 .workflow-agent p { margin: 0; }
-.workflow-agent[data-state="ready"] .agent-status { color: #17665a; }
+.workflow-agent .agent-status { color: var(--agent-ink); font-size: .78rem; }
 .workflow-agent[data-state="stopped"] .agent-portrait { filter: grayscale(1); }
 .workflow-agent[data-state="working"], .workflow-agent.has-new-activity { box-shadow: 0 0 0 2px var(--agent-ink); }
-.workflow-latest { padding-top: .25rem; color: #4c6273; font-size: .78rem; }
+.workflow-agent .workflow-latest { margin-top: .55rem; font-size: .825rem; font-weight: 650; }
+.workflow-detail, .workflow-agent time { color: #4c6273; font-size: .78rem; }
 
-#scheduling .dashboard-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); align-items: start; }
-#scheduling .dashboard-actions form { border: 1px solid #dce4eb; border-radius: .6rem; padding: .9rem; }
-#scheduling .dashboard-actions select { width: 100%; }
+.scheduling-repair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+.scheduling-repair-grid form { display: flex; flex-direction: column; align-items: start; }
+.scheduling-repair-grid h4 { margin-bottom: .8rem; }
+.scheduling-repair-grid label { font-size: .875rem; }
+.scheduling-repair-grid button { margin-top: auto; border-color: #8ab2ac; background: #eff8f5; color: #17564d; }
+.scheduling-repair-grid button:hover:not(:disabled) { background: #daeee8; }
+
+@container scheduling (min-width: 55rem) {
+  .scheduling-main { grid-template-columns: minmax(16rem, .85fr) minmax(0, 1.5fr); }
+}
+
+[data-agent-job] button.is-submitting::before {
+  display: inline-block;
+  width: .75em;
+  height: .75em;
+  margin-inline-end: .5em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  content: "";
+  animation: scheduling-spin .7s linear infinite;
+}
+@keyframes scheduling-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-agent-job] button.is-submitting::before { animation: none; }
+}
 
 .timetable-view-switch {
   display: flex;
@@ -362,7 +453,6 @@
 .timetable-class span { color: #365768; }
 .timetable-class-location { font-weight: 650; }
 
-@media (max-width: 48rem) { .scheduling-workflow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 #timetable .timetable-filters {
   display: flex;

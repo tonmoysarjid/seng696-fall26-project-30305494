@@ -9,6 +9,10 @@
 </header>
 
 <dl class="workspace-metrics" aria-label="Timetable summary">
+  <div>
+    <dt>Current term{% if manager %} · <a href="/cohorts#current-term" aria-label="Change current term">Change</a>{% endif %}</dt>
+    <dd>{{ academic_term }}</dd>
+  </div>
   <div><dt>{{ "Matching published classes" if cohort_id or lecturer_id else "Published classes" }}</dt><dd>{{ timetable | length }}</dd></div>
   <div><dt>Cohorts</dt><dd>{{ cohorts | length }}</dd></div>
   {% if manager %}
@@ -17,19 +21,10 @@
   {% endif %}
 </dl>
 <section class="dashboard-panel dashboard-agent-team" aria-labelledby="agent-team-heading">
-  <div class="agent-workspace-heading">
-    <div>
-      <h2 id="agent-team-heading">Your scheduling agents</h2>
-      <p>Open a card to see its GAIA role and most recent action.</p>
-    </div>
-    {% if manager and session_count %}
-    <form method="post" action="/dashboard" data-agent-job data-status-target="agent-run-status">
-      <input type="hidden" name="action" value="schedule">
-      <button type="submit">Run scheduling</button>
-    </form>
-    {% endif %}
-  </div>
-  <p id="agent-run-status" role="status" hidden></p>
+  <header class="agent-workspace-heading">
+    <h2 id="agent-team-heading">Your scheduling agents</h2>
+    <p>Open a card to see its GAIA role and most recent action.</p>
+  </header>
   <div class="agent-grid" id="dashboard-agent-grid">
     {% for agent in agent_overview %}
     <details class="agent-card agent-{{ agent.id | lower }}{% if agent.state == 'working' %} is-running{% endif %}" data-overview-agent="{{ agent.id }}" data-state="{{ agent.state }}" data-sequence="{{ agent.sequence or '' }}">

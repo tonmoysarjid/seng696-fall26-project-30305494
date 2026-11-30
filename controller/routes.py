@@ -22,7 +22,7 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     configuration = ConfigurationController(timetable.database, coordinator)
     courses = CoursesController(CourseService(timetable.database), coordinator)
     rooms = RoomsController(RoomService(timetable.database), coordinator)
-    cohorts = CohortsController(CohortService(timetable.database))
+    cohorts = CohortsController(CohortService(timetable.database), coordinator)
     web_app.app.middlewares.append(controller.protect_browser_routes)
     web_app.add_get("/", agent_directory.cover, "timetabling_home.html")
     web_app.add_get("/login", controller.login_page, LOGIN_TEMPLATE)

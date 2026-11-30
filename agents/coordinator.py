@@ -4,6 +4,7 @@ import sqlite3
 from uuid import uuid4
 
 from agents.messaging import MessageAgent
+from services.cohorts import can_assign_cohort, cohort_study_year, current_term
 
 COURSE = "course@localhost"
 RESOURCES = ("lecturer@localhost", "room@localhost")
@@ -200,7 +201,7 @@ class CoordinatorAgent(MessageAgent):
 
     def confirm_course_assignments(self, db, transaction_id):
         transaction = db.execute(
-            """SELECT c.id, c.lecturer_id, c.cohort_id, t.candidate
+            """SELECT c.id, c.lecturer_id, c.cohort_id, c.target_year, t.candidate
                FROM scheduling_transactions t JOIN sessions s ON s.id = t.session_id
                JOIN courses c ON c.id = s.course_id WHERE t.id = ?""",
             (transaction_id,),
@@ -222,6 +223,11 @@ class CoordinatorAgent(MessageAgent):
             cohort = db.execute("SELECT name FROM cohorts WHERE id = ?", (cohort_id,)).fetchone()
             if cohort is None:
                 return "COHORT_UNAVAILABLE"
+            term = current_term(db)
+            if not can_assign_cohort(cohort["name"], term):
+                return "COHORT_UNAVAILABLE"
+            if transaction["target_year"] is not None and cohort_study_year(cohort["name"], term) != transaction["target_year"]:
+                return "COHORT_STUDY_YEAR_CHANGED"
             assignments.append(("COHORT_ASSIGNED", cohort["name"]))
         if assignments:
             db.execute(

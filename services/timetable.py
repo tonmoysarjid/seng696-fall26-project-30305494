@@ -1,5 +1,6 @@
 import json
 
+from services.cohorts import can_assign_cohort, cohort_code, cohort_semester, current_term, year_label
 from services.time_slots import DAYS, format_slot_time
 ACTIVITY_SQL = """
 SELECT e.rowid AS sequence, e.actor, e.event, e.reason, e.timestamp, c.name AS course, t.round
@@ -32,9 +33,11 @@ class TimetableService:
             available_slots = {row["id"] for row in db.execute("SELECT id FROM slots WHERE enabled = 1")}
             if not available_slots:
                 return "Add a time slot before loading sample courses."
+            demo_cohorts = ("Fall 2023", "Fall 2024")
+            fall_23, fall_24 = map(cohort_code, demo_cohorts)
             db.executemany(
                 "INSERT INTO cohorts (id, name) VALUES (?, ?)",
-                (("G1", "Fall 2023"), ("G2", "Fall 2024")),
+                ((cohort_code(session), session) for session in demo_cohorts),
             )
             db.executemany(
                 "INSERT INTO equipment VALUES (?) ON CONFLICT(name) DO NOTHING",
@@ -51,11 +54,11 @@ class TimetableService:
                     if room_id == "R3":
                         db.execute("INSERT INTO room_equipment VALUES (?, 'computers')", (room_id,))
             courses = (
-                ("Software Design", "G1", 35, "MON09"),
-                ("Requirements Engineering", "G1", 30, "MON09"),
-                ("Data Management", "G2", 42, "MON09"),
-                ("Distributed Systems", "G2", 55, "TUE10"),
-                ("Software Testing", "G1", 38, "WED11"),
+                ("Software Design", fall_23, 35, "MON09"),
+                ("Requirements Engineering", fall_23, 30, "MON09"),
+                ("Data Management", fall_24, 42, "MON09"),
+                ("Distributed Systems", fall_24, 55, "TUE10"),
+                ("Software Testing", fall_23, 38, "WED11"),
             )
             for index, (name, cohort, enrolment, preferred_slot) in enumerate(courses, 1):
                 course, session = f"C{index}", f"S{index}"
@@ -72,6 +75,7 @@ class TimetableService:
 
     def dashboard(self, cohort_id, manager, lecturer_id=""):
         with self.database.transaction(write=False) as db:
+            term = current_term(db)
             timetable = db.execute(
                 """SELECT c.name AS course, l.name AS lecturer, r.name AS room, g.name AS cohort,
                           s.weekday, s.start_minute, s.end_minute
@@ -90,6 +94,7 @@ class TimetableService:
                 (cohort_id, cohort_id, lecturer_id, lecturer_id),
             ).fetchall()
             context = {
+                "academic_term": term,
                 "timetable": [
                     {**dict(row), "day": DAYS[row["weekday"] - 1],
                      "time": f"{format_slot_time(row['start_minute'])}–{format_slot_time(row['end_minute'])}"}
@@ -131,6 +136,12 @@ class TimetableService:
                        ) ORDER BY c.name"""
                 ).fetchall()
                 context.update(
+                    scheduling_cohorts=[
+                        {**dict(cohort), "year_label": year_label(cohort["name"], term),
+                         "semester": cohort_semester(cohort["name"], term)}
+                        for cohort in context["cohorts"]
+                        if can_assign_cohort(cohort["name"], term)
+                    ],
                     session_count=db.execute("SELECT count(*) FROM sessions").fetchone()[0],
                     publication=db.execute("SELECT max(version) FROM publications").fetchone()[0],
                     rooms=db.execute("SELECT id, name FROM rooms WHERE operational = 1 ORDER BY name").fetchall(),

@@ -21,6 +21,10 @@ SCHEMA_FILES = (
     "ucalgary_term_labels.sql",
     "optional_course_cohort.sql",
     "sample_cohort_entry_sessions.sql",
+    "academic_term.sql",
+    "three_academic_terms.sql",
+    "short_cohort_codes.sql",
+    "fall_winter_terms.sql",
 )
 TABLE_REBUILDS = ("configurable_time_slots.sql", "course_lecturer_accounts.sql", "optional_course_cohort.sql")
 

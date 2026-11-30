@@ -34,16 +34,36 @@
     <h1 id="cohort-heading">Cohorts</h1>
     <a class="workspace-primary-link" href="/cohorts?view=create">Add a cohort</a>
   </header>
+  <section id="current-term" class="cohort-term-settings" aria-labelledby="cohort-term-heading">
+    <h2 id="cohort-term-heading">Current academic term</h2>
+    <p><strong>{{ academic_term }}</strong></p>
+    <p>Saving the term creates missing Fall and Winter cohorts from Fall 2023 through the selected term. Each study year has two semesters, for eight semesters over four years.</p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if term_saved %}<p class="success" role="status">Current term saved. The cohort list is up to date.</p>{% endif %}
+    <form method="post" action="/cohorts">
+      <div>
+        <label for="academic-term">Term</label>
+        <select id="academic-term" name="term" required>
+          {% for option in terms %}<option{% if option == term %} selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="academic-year">Calendar year</label>
+        <input id="academic-year" name="term_year" type="number" min="{{ first_entry_year }}" max="9999" value="{{ term_year }}" required>
+      </div>
+      <button type="submit" name="action" value="set_term">Save term and generate cohorts</button>
+    </form>
+  </section>
   {% if created %}<p class="success" role="status">Cohort added.</p>{% elif updated %}<p class="success" role="status">Cohort updated.</p>{% endif %}
   {% if cohorts %}
   <div class="table-scroll">
     <table>
-      <thead><tr><th scope="col">Code</th><th scope="col">Entry session</th><th scope="col">Current study year</th><th scope="col">Courses</th><th scope="col">Actions</th></tr></thead>
+      <thead><tr><th scope="col">Code</th><th scope="col">Entry session</th><th scope="col">Study year</th><th scope="col">Semester</th><th scope="col">Courses</th><th scope="col">Actions</th></tr></thead>
       <tbody>
         {% for cohort in cohorts %}
         <tr>
           <th scope="row">{{ cohort.id }}</th><td>{{ cohort.name }}</td>
-          <td>{{ cohort.year_label }}</td><td>{{ cohort.course_count }}</td>
+          <td>{{ cohort.year_label }}</td><td>{{ "Sem " ~ cohort.semester if cohort.semester else "—" }}</td><td>{{ cohort.course_count }}</td>
           <td><a class="workspace-user-edit" href="/cohorts?view=edit&amp;id={{ cohort.id | urlencode }}" aria-label="Edit {{ cohort.name }}">Edit</a></td>
         </tr>
         {% endfor %}
