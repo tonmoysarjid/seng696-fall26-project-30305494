@@ -20,7 +20,7 @@ class AuthController:
 
         spade_route = request.path == "/spade" or request.path.startswith("/spade/")
         users_route = request.path == "/users" or request.path.startswith("/users/")
-        configuration_route = request.path in {"/timeslots", "/configure", "/courses", "/rooms", "/cohorts"}
+        configuration_route = request.path in {"/timeslots", "/configure", "/courses", "/rooms", "/cohorts", "/lecturers"}
         superadmin_route = spade_route or request.path in {"/agents", "/agents/", "/agents/activity"}
         if request.path in {"/dashboard", "/dashboard/agents", "/account/password"} or superadmin_route or users_route or configuration_route:
             token = request.cookies.get(SESSION_COOKIE)

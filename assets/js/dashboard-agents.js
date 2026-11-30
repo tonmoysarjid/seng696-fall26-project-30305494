@@ -192,7 +192,7 @@ document.addEventListener("submit", async (event) => {
       input.checked = selectedCohorts.has(input.value);
     }
     showTimetableView();
-    const unresolved = updated.querySelectorAll("#unresolved li").length;
+    const unresolved = document.querySelectorAll("[data-unresolved-course]").length;
     status.textContent = unresolved
       ? `Scheduling finished. ${unresolved} ${unresolved === 1 ? "course needs" : "courses need"} review under Unresolved.`
       : "Scheduling finished. View the result in Published timetable.";

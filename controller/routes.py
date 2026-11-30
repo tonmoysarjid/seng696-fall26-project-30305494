@@ -4,10 +4,12 @@ from controller.cohorts import CohortsController
 from controller.configuration import ConfigurationController
 from controller.courses import CoursesController
 from controller.dashboard import DashboardController
+from controller.lecturers import LecturersController
 from controller.rooms import RoomsController
 from services.auth import AuthService
 from services.cohorts import CohortService
 from services.courses import CourseService
+from services.lecturers import LecturerService
 from services.rooms import RoomService
 
 LOGIN_TEMPLATE = "timetabling_login.html"
@@ -23,6 +25,7 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     courses = CoursesController(CourseService(timetable.database), coordinator)
     rooms = RoomsController(RoomService(timetable.database), coordinator)
     cohorts = CohortsController(CohortService(timetable.database), coordinator)
+    lecturers = LecturersController(LecturerService(timetable.database))
     web_app.app.middlewares.append(controller.protect_browser_routes)
     web_app.add_get("/", agent_directory.cover, "timetabling_home.html")
     web_app.add_get("/login", controller.login_page, LOGIN_TEMPLATE)
@@ -36,6 +39,7 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     web_app.add_post("/rooms", rooms.save, "timetabling_rooms.html")
     web_app.add_get("/cohorts", cohorts.page, "timetabling_cohorts.html")
     web_app.add_post("/cohorts", cohorts.save, "timetabling_cohorts.html")
+    web_app.add_get("/lecturers", lecturers.page, "timetabling_lecturers.html")
     for path in ("/timeslots", "/configure"):
         web_app.add_get(path, configuration.page, "timetabling_timeslots.html")
         web_app.add_post(path, configuration.update, "timetabling_timeslots.html")

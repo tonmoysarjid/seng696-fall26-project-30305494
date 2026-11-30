@@ -1,0 +1,36 @@
+{% extends "timetabling_workspace.html" %}
+{% set workspace_page = "lecturers" %}
+{% set workspace_title = "Lecturers" %}
+{% set workspace_target = "lecturer-directory" %}
+
+{% block title %}{{ workspace_title }}{% endblock %}
+{% block workspace_content %}
+<section id="lecturer-directory" class="dashboard-panel workspace-user-list" tabindex="-1" aria-labelledby="lecturer-heading">
+  <header class="workspace-user-heading">
+    <h1 id="lecturer-heading">Lecturers</h1>
+    <a class="workspace-primary-link" href="/users">Manage accounts</a>
+  </header>
+  <p>Scheduling agents can choose active lecturers when a course has no lecturer assigned.</p>
+  {% if lecturers %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Assigned courses</th></tr>
+      </thead>
+      <tbody>
+        {% for lecturer in lecturers %}
+        <tr>
+          <th scope="row">{{ lecturer.name }}</th>
+          <td>{{ lecturer.email }}</td>
+          <td><span class="lecturer-status{% if lecturer.active %} is-active{% endif %}">{{ "Active" if lecturer.active else "Inactive" }}</span></td>
+          <td>{{ lecturer.course_count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>No lecturer accounts yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

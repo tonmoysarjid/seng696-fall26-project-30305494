@@ -128,12 +128,15 @@ class TimetableService:
             }
             if manager:
                 unresolved = db.execute(
-                    """SELECT c.name AS course, u.reasons, u.attempt_count
+                    """SELECT c.id AS course_id, c.name AS course, c.target_year,
+                              l.name AS lecturer, g.name AS cohort, u.reasons, u.attempt_count
                        FROM unresolved_requests u JOIN sessions s ON s.id = u.session_id
                        JOIN courses c ON c.id = s.course_id
+                       LEFT JOIN lecturers l ON l.id = c.lecturer_id
+                       LEFT JOIN cohorts g ON g.id = c.cohort_id
                        WHERE s.state = 'UNRESOLVED' AND u.epoch_id = (
                            SELECT max(epoch_id) FROM unresolved_requests WHERE session_id = s.id
-                       ) ORDER BY c.name"""
+                       ) ORDER BY c.name COLLATE NOCASE, c.id"""
                 ).fetchall()
                 context.update(
                     scheduling_cohorts=[

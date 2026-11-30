@@ -1,0 +1,43 @@
+{% if manager %}
+<section id="unresolved" data-dashboard-panel tabindex="-1" class="unresolved-panel" aria-labelledby="unresolved-heading">
+  <header class="unresolved-heading">
+    <div>
+      <h2 id="unresolved-heading">Unresolved courses</h2>
+      {% if unresolved %}<p>{{ unresolved | length }} {{ "course needs" if unresolved | length == 1 else "courses need" }} review.</p>{% endif %}
+    </div>
+    <a class="workspace-primary-link" href="#scheduling">Open Scheduling</a>
+  </header>
+
+  {% if unresolved %}
+  <div class="unresolved-list">
+    {% for item in unresolved %}
+    <article class="unresolved-card" data-unresolved-course>
+      <header>
+        <div>
+          <p class="unresolved-course-code">{{ item.course_id }}</p>
+          <h3>{{ item.course }}</h3>
+        </div>
+        <a class="workspace-user-edit" href="/courses?view=edit&amp;id={{ item.course_id | urlencode }}" aria-label="Edit {{ item.course }}">Edit course</a>
+      </header>
+      <dl class="unresolved-details">
+        <div><dt>Lecturer</dt><dd>{{ item.lecturer or "Unassigned" }}</dd></div>
+        <div><dt>Cohort</dt><dd>{{ item.cohort or "Unassigned" }}{% if item.target_year %} · Target Year {{ item.target_year }}{% endif %}</dd></div>
+      </dl>
+      <div class="unresolved-reasons">
+        <h4>Why scheduling stopped</h4>
+        <ul>
+          {% for issue in item.issues %}<li>{{ issue }}</li>{% endfor %}
+        </ul>
+      </div>
+      <p class="unresolved-attempts">{% if item.attempt_count %}{{ item.attempt_count }} {{ "proposal" if item.attempt_count == 1 else "proposals" }} tried{% else %}No proposals tried{% endif %}</p>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="dashboard-panel unresolved-empty">
+    <h3>No courses to review</h3>
+    <p>Courses that the agents can’t schedule will appear here after a scheduling run.</p>
+  </div>
+  {% endif %}
+</section>
+{% endif %}

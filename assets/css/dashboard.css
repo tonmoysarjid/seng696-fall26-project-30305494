@@ -235,6 +235,8 @@
 .workspace-primary-link:hover { background: #105749; }
 .workspace-user-list td,
 .workspace-user-list th { overflow-wrap: anywhere; }
+.lecturer-status { display: inline-block; padding: .15rem .5rem; border-radius: .4rem; background: #edf2f5; color: #415567; font-size: .85rem; }
+.lecturer-status.is-active { background: #def2ec; color: #17564d; }
 .workspace-user-edit {
   display: inline-block;
   padding: .25rem .65rem;
@@ -254,6 +256,53 @@
 .panel-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .panel-title h2 { margin: 0; }
 .panel-title p { margin: .4rem 0 0; color: #4c6273; max-width: 64ch; }
+
+.unresolved-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid #e7d6b9;
+  border-radius: .8rem;
+  background: #fff7e9;
+}
+.unresolved-heading h2 { margin: 0; font-size: clamp(1.4rem, 3vw, 1.85rem); }
+.unresolved-heading p { margin: .25rem 0 0; color: #684b28; }
+.unresolved-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: .85rem;
+  margin-top: .85rem;
+}
+.unresolved-card {
+  display: grid;
+  align-content: start;
+  gap: .85rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #cfdce5;
+  border-inline-start: 3px solid #a26628;
+  border-radius: .8rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.unresolved-card header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .5rem; }
+.unresolved-card h3 { margin: .15rem 0 0; font-size: 1.08rem; }
+.unresolved-card .workspace-user-edit { font-size: .85rem; }
+.unresolved-course-code { margin: 0; color: #765023; font-size: .8rem; font-weight: 700; }
+.unresolved-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: 0; }
+.unresolved-details dt { color: #4c6273; font-size: .8rem; }
+.unresolved-details dd { margin: .1rem 0 0; font-size: .9rem; }
+.unresolved-reasons { padding: .65rem .75rem; border-radius: .5rem; background: #fff7e9; color: #573e22; }
+.unresolved-reasons h4 { margin: 0; font-size: .875rem; }
+.unresolved-reasons ul { margin: .3rem 0 0; padding-inline-start: 1.15rem; font-size: .875rem; }
+.unresolved-attempts { margin: 0; color: #4c6273; font-size: .8rem; }
+.unresolved-empty { margin-top: .85rem; }
+.unresolved-empty h3 { margin: 0; }
+.unresolved-empty p { margin: .35rem 0 0; color: #4c6273; }
+
 [data-agent-job] button:disabled { opacity: .65; cursor: progress; }
 
 .scheduling-panel {

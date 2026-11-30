@@ -48,21 +48,9 @@
 
 {% include "dashboard_scheduling.html" %}
 {% include "dashboard_timetable.html" %}
+{% include "dashboard_unresolved.html" %}
 
 {% if manager %}
-<section id="unresolved" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="unresolved-heading">
-  <h2 id="unresolved-heading">Unresolved courses</h2>
-  {% if unresolved %}
-  <ul>
-    {% for item in unresolved %}
-    <li><strong>{{ item.course }}</strong> ({{ item.attempt_count }} proposals) — {{ item.reasons | join(", ") | replace("_", " ") | lower }}</li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p>No unresolved courses recorded.</p>
-  {% endif %}
-</section>
-
 <section id="activity" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="trace-heading">
   <h2 id="trace-heading">Recent agent activity</h2>
   {% if trace %}

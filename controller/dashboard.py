@@ -1,6 +1,24 @@
 from aiohttp import web
 
 MANAGERS = {"ADMIN", "SUPERADMIN"}
+SCHEDULING_ISSUES = {
+    "COHORT_APPROVAL_REQUIRED": "Choose an eligible cohort in Scheduling or set a target year on the course.",
+    "COHORT_BUSY": "The cohort already has a class in the proposed slot.",
+    "COHORT_STUDY_YEAR_CHANGED": "The proposed cohort no longer matches the course’s target year.",
+    "COHORT_UNAVAILABLE": "The proposed cohort is unavailable for the current term.",
+    "COURSE_CHANGED": "The course changed during scheduling. Review it and run scheduling again.",
+    "LECTURER_ACCOUNT_UNAVAILABLE": "The proposed lecturer account is inactive or unavailable.",
+    "LECTURER_ASSIGNMENT_REQUIRED": "Run scheduling to let the agents choose an active lecturer, or assign one on the course.",
+    "LECTURER_BUSY": "The proposed lecturer already has a class in that slot.",
+    "LECTURER_UNAVAILABLE": "The proposed lecturer is unavailable in that slot.",
+    "NO_FEASIBLE_CANDIDATE": "No combination of lecturer, cohort, room and time met the course requirements.",
+    "REPLY_TIMEOUT": "An agent did not respond in time. Run scheduling again.",
+    "ROOM_BUSY": "The proposed room is already booked in that slot.",
+    "ROOM_CAPACITY": "The proposed room is too small for the course enrolment.",
+    "ROOM_EQUIPMENT": "The proposed room is missing required equipment.",
+    "ROOM_UNAVAILABLE": "The proposed room is closed or unavailable in that slot.",
+    "TIME_SLOT_UNAVAILABLE": "The proposed time slot is unavailable.",
+}
 
 
 class DashboardController:
@@ -54,6 +72,11 @@ class DashboardController:
         user = request["signed_in_user"]
         manager = user["role"] in MANAGERS
         context = self.timetable.dashboard(request.query.get("cohort", ""), manager, request.query.get("lecturer", ""))
+        for course in context.get("unresolved", []):
+            course["issues"] = [
+                SCHEDULING_ISSUES.get(reason, reason.replace("_", " ").capitalize() if reason.isupper() else reason)
+                for reason in dict.fromkeys(course["reasons"])
+            ]
         return {
             **context, "user": user, "manager": manager, "error": error,
             "agent_names": self.agent_directory.names,
