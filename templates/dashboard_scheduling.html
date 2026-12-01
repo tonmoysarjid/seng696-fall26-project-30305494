@@ -10,7 +10,6 @@
   <header class="scheduling-header">
     <div>
       <h2 id="scheduling-heading">Agent scheduling</h2>
-      <p>Assign lecturers and cohorts, find available rooms and time slots, and review what the agents decide.</p>
     </div>
     <dl id="scheduling-metrics" class="scheduling-metrics">
       <div><dt>Class sessions</dt><dd>{{ session_count }}</dd></div>
@@ -18,37 +17,78 @@
     </dl>
   </header>
 
-  <section class="scheduling-card scheduling-flow" data-scheduling-flow data-stage="{{ workflow_stage }}" data-run-id="{{ current_flow.run_id | default('', true) }}"{% if current_flow.checked %} data-reviewed{% endif %} aria-labelledby="scheduling-flow-title">
+  <section class="scheduling-flow" data-scheduling-flow data-stage="{{ workflow_stage }}" data-run-id="{{ current_flow.run_id | default('', true) }}"{% if current_flow.checked %} data-reviewed{% endif %} aria-labelledby="scheduling-flow-title">
     <header class="scheduling-section-heading">
-      <h3 id="scheduling-flow-title">Scheduling workflow</h3>
+      <h3 id="scheduling-flow-title">Latest scheduling run</h3>
       <span class="scheduling-flow-state" data-flow-state>{{ workflow_titles.get(workflow_stage, workflow_titles.idle) }}</span>
     </header>
-    <ol class="scheduling-flow-steps">
-      <li data-flow-step="applying"{% if workflow_stage == "applying" %} aria-current="step"{% endif %}>
-        <strong>Apply changes</strong><span>The Coordinator checks what needs scheduling.</span>
-      </li>
-      <li data-flow-step="ranking"{% if workflow_stage == "ranking" %} aria-current="step"{% endif %}>
-        <strong>Gather options</strong><span>The Lecturer and Room Agents reply in parallel. The Course Agent ranks their options with eligible cohorts.</span>
-      </li>
-      <li data-flow-step="reserving"{% if workflow_stage == "reserving" %} aria-current="step"{% endif %}>
-        <strong>Check proposals</strong><span>The Lecturer and Room Agents reserve proposed slots. The Coordinator checks for cohort conflicts.</span>
-      </li>
-      <li data-flow-step="complete"{% if workflow_stage == "complete" %} aria-current="step"{% endif %}>
-        <strong>Publish the result</strong><span>The Coordinator publishes confirmed classes and flags unresolved ones.</span>
-      </li>
-    </ol>
-    <div class="scheduling-flow-result" role="status" aria-atomic="true">
-      <strong data-flow-trigger{% if not current_flow.trigger %} hidden{% endif %}>{{ current_flow.trigger | default("", true) }}</strong>
-      <span data-flow-course{% if not current_flow.course %} hidden{% endif %}>{{ current_flow.course | default("", true) }}</span>
-      <span data-flow-progress{% if not current_flow.total or workflow_stage in ["complete", "error", "idle"] %} hidden{% endif %}>
-        {{ current_flow.checked | default(0) }} of {{ current_flow.total | default(0) }} sessions checked
-      </span>
-      <span data-flow-result{% if workflow_stage != "complete" %} hidden{% endif %}>
-        {{ current_flow.published | default(0) }} published · {{ current_flow.unresolved | default(0) }} unresolved
-      </span>
-      <span data-flow-message{% if not current_flow.message %} hidden{% endif %}>{{ current_flow.message | default("", true) }}</span>
-      <span data-flow-idle{% if workflow_stage != "idle" %} hidden{% endif %}>Save a timetable change to start the first run.</span>
+    <div class="scheduling-answers">
+      <section class="scheduling-card">
+        <h4>What changed?</h4>
+        <p role="status" aria-atomic="true">
+          <strong data-flow-trigger{% if not current_flow.trigger %} hidden{% endif %}>{{ current_flow.trigger | default("", true) }}</strong>
+          <span data-flow-idle{% if workflow_stage != "idle" %} hidden{% endif %}>Save a timetable change to start the first run.</span>
+        </p>
+      </section>
+      <section class="scheduling-card">
+        <h4>What did the agents do about it?</h4>
+        <p class="scheduling-action-summary" role="status" aria-atomic="true">
+          <strong data-flow-result{% if workflow_stage != "complete" %} hidden{% endif %}>
+            {{ current_flow.published | default(0) }} published · {{ current_flow.unresolved | default(0) }} unresolved
+          </strong>
+          <span data-flow-message{% if not current_flow.message %} hidden{% endif %}>{{ current_flow.message | default("", true) }}</span>
+          <span data-flow-progress{% if not current_flow.total or workflow_stage in ["complete", "error", "idle"] %} hidden{% endif %}>
+            {{ current_flow.checked | default(0) }} of {{ current_flow.total | default(0) }} sessions checked
+          </span>
+          <span data-flow-course{% if not current_flow.course %} hidden{% endif %}>{{ current_flow.course | default("", true) }}</span>
+        </p>
+        <div id="scheduling-changes">
+          {% if workflow_stage == "complete" and timetable_changes is not none %}
+            {% if timetable_changes %}
+            <details>
+              <summary>See {{ timetable_changes | length }} timetable {{ 'change' if timetable_changes | length == 1 else 'changes' }}</summary>
+              <ul class="scheduling-change-list">
+                {% for change in timetable_changes %}
+                <li>
+                  <strong>{{ (change.after or change.before).course }}</strong>
+                  {% for label, placement in [('Before', change.before), ('After', change.after)] %}
+                    <span><b>{{ label }}</b> {% if placement %}{{ placement.day }} {{ placement.time }} · {{ placement.room }} · {{ placement.lecturer }} · {{ placement.cohort }}{% else %}Unscheduled{% endif %}</span>
+                  {% endfor %}
+                </li>
+                {% endfor %}
+              </ul>
+            </details>
+            {% else %}
+            <p>The published timetable stayed the same.</p>
+            {% endif %}
+          {% endif %}
+        </div>
+      </section>
+      <section class="scheduling-card scheduling-review">
+        <h4>What needs my decision?</h4>
+        <div id="scheduling-decisions">
+          {% include "dashboard_decisions.html" %}
+        </div>
+        <p id="scheduling-decision-status" class="scheduling-run-status" role="status" tabindex="-1" hidden></p>
+      </section>
     </div>
+    <details class="scheduling-card scheduling-run-details">
+      <summary>How the agents schedule classes</summary>
+      <ol class="scheduling-flow-steps">
+        <li data-flow-step="applying"{% if workflow_stage == "applying" %} aria-current="step"{% endif %}>
+          <strong>Apply changes</strong><span>The Coordinator checks what needs scheduling.</span>
+        </li>
+        <li data-flow-step="ranking"{% if workflow_stage == "ranking" %} aria-current="step"{% endif %}>
+          <strong>Gather options</strong><span>The Lecturer and Room Agents reply in parallel. The Course Agent ranks their options with eligible cohorts.</span>
+        </li>
+        <li data-flow-step="reserving"{% if workflow_stage == "reserving" %} aria-current="step"{% endif %}>
+          <strong>Check proposals</strong><span>The Lecturer and Room Agents reserve proposed slots. The Coordinator checks for cohort conflicts.</span>
+        </li>
+        <li data-flow-step="complete"{% if workflow_stage == "complete" %} aria-current="step"{% endif %}>
+          <strong>Publish the result</strong><span>The Coordinator publishes confirmed classes and flags unresolved ones.</span>
+        </li>
+      </ol>
+    </details>
   </section>
 
   <div class="scheduling-main">

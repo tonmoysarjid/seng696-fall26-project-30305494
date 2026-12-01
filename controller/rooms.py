@@ -41,16 +41,20 @@ class RoomsController:
         if not re.fullmatch(r"[0-9]{1,19}", fields["capacity"]):
             return {**context, "error": "Enter a positive room capacity."}
         fields.update(capacity=int(fields["capacity"]), equipment=selected)
+        trigger = f"{fields['name']} added"
         if edit_id:
             status = form.get("operational")
             if status not in ("0", "1"):
                 return {**context, "error": "Choose whether the room is open or closed."}
+            outcome = "updated"
+            if context["operational"] != int(status):
+                outcome = "reopened" if status == "1" else "closed"
+            trigger = f"{fields['name']} {outcome}"
             context["operational"] = int(status)
             change = partial(self.rooms.update_room, **fields, operational=int(status))
         else:
             def change(db):
                 return self.rooms.create_room(**fields, connection=db)
-        trigger = "Room updated" if edit_id else "Room added"
         error = await self.coordinator.auto_schedule(trigger, configuration_change=change)
         if error:
             return {**context, "error": error}

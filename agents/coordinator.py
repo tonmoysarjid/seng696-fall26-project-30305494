@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from agents.messaging import MessageAgent
 from services.cohorts import can_assign_cohort, cohort_study_year, current_term
+from services.timetable import published_sessions
 
 COURSE = "course@localhost"
 RESOURCES = ("lecturer@localhost", "room@localhost")
@@ -19,7 +20,7 @@ class CoordinatorAgent(MessageAgent):
         super().__init__(jid, password, database)
         self.scheduling = asyncio.Lock()
         self.workflow = {
-            "run_id": "", "stage": "idle", "trigger": "", "course": "",
+            "run_id": "", "epoch_id": None, "stage": "idle", "trigger": "", "course": "",
             "checked": 0, "total": 0, "published": 0, "unresolved": 0,
             "message": "Waiting for a timetable change.",
         }
@@ -36,7 +37,7 @@ class CoordinatorAgent(MessageAgent):
             run = previous[0]
             checked = run["published"] + run["unresolved"]
             self.workflow.update(
-                run_id=str(run["id"]), stage="complete", trigger=run["source"], checked=checked,
+                run_id=str(run["id"]), epoch_id=run["id"], stage="complete", trigger=run["source"], checked=checked,
                 total=checked, published=run["published"], unresolved=run["unresolved"],
                 message="Latest completed scheduling run.",
             )
@@ -58,7 +59,7 @@ class CoordinatorAgent(MessageAgent):
             repairs = (close_room, withdraw, lecturer_assignment, slot_change, configuration_change, availability)
             action = "repair" if any(option is not None for option in repairs) else "schedule"
             self.workflow.update(
-                run_id=str(uuid4()), stage="applying", trigger=trigger or "Manual scheduling run", course="",
+                run_id=str(uuid4()), epoch_id=None, stage="applying", trigger=trigger or "Manual scheduling run", course="",
                 checked=0, total=0, published=0, unresolved=0,
                 message="The Coordinator is checking the latest timetable changes.",
             )
@@ -107,12 +108,47 @@ class CoordinatorAgent(MessageAgent):
 
         return await self.auto_schedule("Automatic cohort policy saved", configuration_change=save)
 
+    async def resolve_course_cohort(self, session_id, epoch_id, cohort_id):
+        def assign(db):
+            course = db.execute(
+                """SELECT c.id, c.name, c.target_year
+                   FROM sessions s JOIN courses c ON c.id = s.course_id
+                   JOIN unresolved_requests u ON u.session_id = s.id
+                   WHERE s.id = ? AND s.state = 'UNRESOLVED' AND c.cohort_id IS NULL
+                     AND u.epoch_id = ? AND u.epoch_id = (
+                         SELECT max(epoch_id) FROM unresolved_requests WHERE session_id = s.id
+                     )
+                     AND EXISTS (SELECT 1 FROM json_each(u.reasons) WHERE value = 'COHORT_APPROVAL_REQUIRED')""",
+                (session_id, epoch_id),
+            ).fetchone()
+            if course is None:
+                return "This decision has changed. Refresh scheduling to see the current options."
+            cohort = db.execute("SELECT name FROM cohorts WHERE id = ?", (cohort_id,)).fetchone()
+            term = current_term(db)
+            if cohort is None or not can_assign_cohort(cohort["name"], term) or (
+                course["target_year"] is not None and cohort_study_year(cohort["name"], term) != course["target_year"]
+            ):
+                return "Choose a cohort eligible for this course in the current term."
+            db.execute(
+                "UPDATE courses SET cohort_id = ?, version = version + 1 WHERE id = ?",
+                (cohort_id, course["id"]),
+            )
+            self.workflow["trigger"] = f"{cohort['name']} assigned to {course['name']}"
+            return None
+
+        return await self.auto_schedule("Course cohort decision submitted", configuration_change=assign)
+
     async def run_schedule(
         self, close_room, withdraw, lecturer_assignment, slot_change, configuration_change, availability,
         *, assign_missing, approved_cohorts,
     ):
         await self.recover()
+        with self.database.transaction(write=False) as db:
+            before = published_sessions(db)
         if close_room is not None:
+            room = self.database.query("SELECT name FROM rooms WHERE id = ?", (close_room,))
+            if room:
+                self.workflow["trigger"] = f"{room[0]['name']} closed"
             response = await self.call(RESOURCES[1], "close", {"room_id": close_room})
             if response.get("error"):
                 return response["error"]
@@ -156,7 +192,7 @@ class CoordinatorAgent(MessageAgent):
         for transaction_id in affected:
             await self.deliver_decision(transaction_id)
         self.workflow.update(
-            stage="ranking", total=len(sessions),
+            epoch_id=epoch, stage="ranking", total=len(sessions),
             message="The Lecturer and Room agents find options. The Course Agent matches them to cohorts.",
         )
         rank_options = {"assign_missing": assign_missing, "approved_cohorts": approved_cohorts}
@@ -184,7 +220,17 @@ class CoordinatorAgent(MessageAgent):
             self.workflow["checked"] += 1
             if outcome in ("published", "unresolved"):
                 self.workflow[outcome] += 1
-        self.database.execute("UPDATE scheduling_epochs SET completed = 1 WHERE id = ?", (epoch,))
+        with self.database.transaction() as db:
+            after = published_sessions(db)
+            changes = [
+                {"before": before.get(session), "after": after.get(session)}
+                for session in dict.fromkeys((*before, *after))
+                if before.get(session) != after.get(session)
+            ]
+            db.execute(
+                "UPDATE scheduling_epochs SET completed = 1, timetable_changes = ? WHERE id = ?",
+                (json.dumps(changes), epoch),
+            )
         return None
 
     @staticmethod

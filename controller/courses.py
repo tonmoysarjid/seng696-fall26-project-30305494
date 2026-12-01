@@ -45,7 +45,8 @@ class CoursesController:
         action = form.get("action")
         if action in ("unassign_cohorts", "unassign_lecturers"):
             change = self.courses.unassign_cohorts if action == "unassign_cohorts" else self.courses.unassign_lecturers
-            error = await self.coordinator.schedule(configuration_change=change)
+            trigger = "Course cohorts unassigned" if action == "unassign_cohorts" else "Course lecturers unassigned"
+            error = await self.coordinator.schedule(configuration_change=change, trigger=trigger)
             if error:
                 return {**self.list_context(request), "error": error}
             return web.HTTPSeeOther(f"/courses?{action.removeprefix('unassign_')}_unassigned=1")
@@ -76,7 +77,7 @@ class CoursesController:
         else:
             def change(db):
                 return self.courses.create_course(**fields, connection=db)
-        trigger = "Course updated" if edit_id else "Course added"
+        trigger = f"{fields['name']} {'updated' if edit_id else 'added'}"
         error = await self.coordinator.auto_schedule(trigger, configuration_change=change)
         if error:
             return {**context, "error": error}

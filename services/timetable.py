@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from services.cohorts import can_assign_cohort, cohort_code, cohort_semester, current_term, year_label
+from services.cohorts import can_assign_cohort, cohort_code, cohort_semester, cohort_study_year, current_term, year_label
 from services.time_slots import DAYS, format_slot_time
 
 MDT = timezone(timedelta(hours=-6), "MDT")
@@ -17,6 +17,21 @@ ORDER BY e.rowid DESC LIMIT 20
 def activity_with_local_time(row):
     timestamp = datetime.fromisoformat(row["timestamp"]).astimezone(MDT)
     return {**dict(row), "local_time": timestamp.strftime("%H:%M:%S %Z")}
+
+
+def published_sessions(db):
+    return {
+        row["session_id"]: dict(row)
+        for row in db.execute(
+            """SELECT a.session_id, c.name AS course, r.name AS room, l.name AS lecturer, g.name AS cohort,
+                      s.weekday, s.start_minute, s.end_minute
+               FROM assignments a JOIN sessions se ON se.id = a.session_id
+               JOIN courses c ON c.id = se.course_id JOIN lecturers l ON l.id = a.lecturer_id
+               JOIN rooms r ON r.id = a.room_id JOIN cohorts g ON g.id = a.cohort_id
+               JOIN slots s ON s.id = a.slot_id
+               WHERE a.state = 'PUBLISHED' ORDER BY c.name COLLATE NOCASE, a.session_id"""
+        )
+    }
 
 
 class TimetableService:
@@ -81,7 +96,7 @@ class TimetableService:
             db.execute("INSERT INTO course_equipment VALUES ('C4', 'computers')")
         return None
 
-    def dashboard(self, cohort_id, manager, lecturer_id=""):
+    def dashboard(self, cohort_id, manager, lecturer_id="", *, epoch_id=None):
         with self.database.transaction(write=False) as db:
             term = current_term(db)
             timetable = db.execute(
@@ -135,8 +150,20 @@ class TimetableService:
                 ).fetchall(),
             }
             if manager:
+                run = db.execute(
+                    "SELECT timetable_changes FROM scheduling_epochs WHERE id = ? AND completed = 1",
+                    (epoch_id,),
+                ).fetchone()
+                changes = json.loads(run["timetable_changes"]) if run and run["timetable_changes"] is not None else None
+                for change in changes or ():
+                    for assignment in (change["before"], change["after"]):
+                        if assignment:
+                            assignment["day"] = DAYS[assignment["weekday"] - 1]
+                            start = format_slot_time(assignment["start_minute"])
+                            end = format_slot_time(assignment["end_minute"])
+                            assignment["time"] = f"{start}–{end}"
                 unresolved = db.execute(
-                    """SELECT c.id AS course_id, c.name AS course, c.target_year,
+                    """SELECT c.id AS course_id, c.name AS course, c.target_year, u.epoch_id, s.id AS session_id,
                               l.name AS lecturer, g.name AS cohort, u.reasons, u.attempt_count
                        FROM unresolved_requests u JOIN sessions s ON s.id = u.session_id
                        JOIN courses c ON c.id = s.course_id
@@ -147,9 +174,10 @@ class TimetableService:
                        ) ORDER BY c.name COLLATE NOCASE, c.id"""
                 ).fetchall()
                 context.update(
+                    timetable_changes=changes,
                     scheduling_cohorts=[
                         {**dict(cohort), "year_label": year_label(cohort["name"], term),
-                         "semester": cohort_semester(cohort["name"], term)}
+                         "semester": cohort_semester(cohort["name"], term), "year": cohort_study_year(cohort["name"], term)}
                         for cohort in context["cohorts"]
                         if can_assign_cohort(cohort["name"], term)
                     ],

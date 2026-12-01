@@ -27,6 +27,7 @@ SCHEMA_FILES = (
     "fall_winter_terms.sql",
     "lecturer_availability_opt_in.sql",
     "scheduling_automation.sql",
+    "scheduling_run_changes.sql",
 )
 TABLE_REBUILDS = ("configurable_time_slots.sql", "course_lecturer_accounts.sql", "optional_course_cohort.sql")
 

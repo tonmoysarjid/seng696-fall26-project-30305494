@@ -533,16 +533,26 @@
   border-top-color: #8abaaf;
 }
 .scheduling-flow-steps span { color: #4c6273; font-size: .85rem; }
-.scheduling-flow-result {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .25rem 1rem;
-  margin-top: .75rem;
-  color: #405466;
-  font-size: .9rem;
+.scheduling-answers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .75rem;
+  align-items: start;
 }
-.scheduling-flow-result strong, .scheduling-flow-result [data-flow-result] { color: #17564d; }
-.scheduling-flow[data-stage="error"] .scheduling-flow-result { color: #873a23; }
+.scheduling-answers > .scheduling-card { border-top: 3px solid #258574; }
+.scheduling-answers > .scheduling-review { border-top-color: #a16b26; }
+.scheduling-answers p { margin: .5rem 0; color: #4c6273; }
+.scheduling-action-summary > :not([hidden]) { display: block; }
+.scheduling-action-summary strong { color: #17564d; }
+.scheduling-flow[data-stage="error"] .scheduling-action-summary { color: #873a23; }
+.scheduling-run-details { margin-top: .75rem; }
+.scheduling-flow summary { cursor: pointer; font-weight: 600; }
+.scheduling-change-list, .scheduling-decision-list { list-style: none; padding: 0; margin: .5rem 0 0; }
+.scheduling-change-list > li, .scheduling-decision-list > li { padding: .65rem 0; border-top: 1px solid #dbe6e7; }
+.scheduling-change-list span { display: block; font-size: .85rem; overflow-wrap: anywhere; }
+.scheduling-decision-reasons { padding-inline-start: 1.1rem; margin: .3rem 0 .45rem; font-size: .875rem; }
+.scheduling-decision-list form { display: grid; justify-items: start; gap: .45rem; }
+.scheduling-decision-list label, .scheduling-decision-list select { width: 100%; }
 .scheduling-run-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .scheduling-run-actions button[value="save_automation"] { border-color: #a5c8c0; background: #eff8f5; color: #17564d; }
 .scheduling-run p, .scheduling-repair-help { margin: .45rem 0 .85rem; color: #4c6273; }

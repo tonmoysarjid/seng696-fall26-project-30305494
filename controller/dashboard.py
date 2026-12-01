@@ -2,7 +2,7 @@ from aiohttp import web
 
 MANAGERS = {"ADMIN", "SUPERADMIN"}
 SCHEDULING_ISSUES = {
-    "COHORT_APPROVAL_REQUIRED": "Choose an eligible cohort in Scheduling or set a target year on the course.",
+    "COHORT_APPROVAL_REQUIRED": "The course needs an eligible cohort.",
     "COHORT_BUSY": "The cohort already has a class in the proposed slot.",
     "COHORT_STUDY_YEAR_CHANGED": "The proposed cohort no longer matches the course’s target year.",
     "COHORT_UNAVAILABLE": "The proposed cohort is unavailable for the current term.",
@@ -13,7 +13,7 @@ SCHEDULING_ISSUES = {
     "LECTURER_BUSY": "The proposed lecturer already has a class in that slot.",
     "LECTURER_UNAVAILABLE": "The proposed lecturer is unavailable in that slot.",
     "NO_FEASIBLE_CANDIDATE": "No combination of lecturer, cohort, room and time met the course requirements.",
-    "REPLY_TIMEOUT": "An agent did not respond in time. Run scheduling again.",
+    "REPLY_TIMEOUT": "An agent did not respond in time.",
     "ROOM_BUSY": "The proposed room is already booked in that slot.",
     "ROOM_CAPACITY": "The proposed room is too small for the course enrolment.",
     "ROOM_EQUIPMENT": "The proposed room is missing required equipment.",
@@ -50,6 +50,8 @@ class DashboardController:
             error = self.timetable.load_demo()
             if not error:
                 error = await self.coordinator.auto_schedule("Sample timetable loaded")
+        elif action == "retry":
+            error = await self.coordinator.auto_schedule("Scheduling retried")
         elif action in ("schedule", "save_automation"):
             approved_cohorts = form.getall("approved_cohorts", [])
             if any(not isinstance(cohort, str) or not cohort for cohort in approved_cohorts):
@@ -72,21 +74,32 @@ class DashboardController:
                 "Lecturer availability changed",
                 withdraw={"lecturer_id": form["lecturer_id"], "slot_id": form["slot_id"]}
             )
+        elif action == "resolve_cohort" and all(
+            isinstance(form.get(key), str) and form[key] for key in ("session_id", "epoch_id", "cohort_id")
+        ):
+            error = await self.coordinator.resolve_course_cohort(form["session_id"], form["epoch_id"], form["cohort_id"])
         else:
             return self.context(request, error="Choose a scheduling action.")
         if error:
             return self.context(request, error=error.replace("_", " ").capitalize() if error.isupper() else error)
-        panel = "scheduling" if action in ("seed", "save_automation") else "timetable"
-        return web.HTTPSeeOther(f"/dashboard#{panel}")
+        return web.HTTPSeeOther("/dashboard#scheduling")
 
     def context(self, request, error=None):
         user = request["signed_in_user"]
         manager = user["role"] in MANAGERS
-        context = self.timetable.dashboard(request.query.get("cohort", ""), manager, request.query.get("lecturer", ""))
+        workflow = dict(self.coordinator.workflow) if manager else {}
+        context = self.timetable.dashboard(
+            request.query.get("cohort", ""), manager, request.query.get("lecturer", ""),
+            epoch_id=workflow.get("epoch_id"),
+        )
         if manager:
-            context["workflow"] = dict(self.coordinator.workflow)
+            context["workflow"] = workflow
             context["automation_cohorts"] = self.coordinator.automation_cohorts()
         for course in context.get("unresolved", []):
+            course["cohort_options"] = [
+                cohort for cohort in context["scheduling_cohorts"]
+                if course["target_year"] is None or cohort["year"] == course["target_year"]
+            ] if "COHORT_APPROVAL_REQUIRED" in course["reasons"] and not course["cohort"] else []
             course["issues"] = [
                 SCHEDULING_ISSUES.get(reason, reason.replace("_", " ").capitalize() if reason.isupper() else reason)
                 for reason in dict.fromkeys(course["reasons"])

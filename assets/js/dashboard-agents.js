@@ -12,7 +12,8 @@ const workflowTitles = {
   error: "Run stopped",
 };
 const dashboardSections = [
-  ".workspace-metrics", "#scheduling-metrics", "#scheduling-controls", "#scheduling-repairs", "#unresolved", "#activity",
+  ".workspace-metrics", "#scheduling-metrics", "#scheduling-controls", "#scheduling-repairs",
+  "#scheduling-changes", "#scheduling-decisions", "#unresolved", "#activity",
 ];
 let polling = false;
 let runningJob = false;
@@ -51,6 +52,7 @@ function updateWorkflow(workflow) {
     node.hidden = !label;
   }
   workflowPanel.querySelector("[data-flow-idle]").hidden = stage !== "idle";
+  workflowPanel.querySelector("#scheduling-changes").hidden = runId !== appliedRun;
 }
 
 async function refreshAgents() {
@@ -89,6 +91,12 @@ async function loadDashboard(search) {
 }
 
 function applyDashboardResult(updated) {
+  const changeDetails = document.querySelector("#scheduling-changes details");
+  const decisions = new Map(
+    [...document.querySelectorAll("#scheduling-decisions select")].map((select) => [
+      select.form.elements.session_id.value, select.value,
+    ]),
+  );
   const edits = new Map(
     [...document.querySelectorAll("#scheduling-controls input[name=approved_cohorts]")]
       .filter((input) => input.checked !== input.defaultChecked)
@@ -108,7 +116,18 @@ function applyDashboardResult(updated) {
   for (const input of document.querySelectorAll("#scheduling-controls input[name=approved_cohorts]")) {
     if (edits.has(input.value)) input.checked = edits.get(input.value);
   }
-  appliedRun = completedRun(updated.querySelector("[data-scheduling-flow]")) ?? appliedRun;
+  const updatedWorkflow = updated.querySelector("[data-scheduling-flow]");
+  appliedRun = completedRun(updatedWorkflow) ?? appliedRun;
+  const changes = document.querySelector("#scheduling-changes");
+  if (changes) {
+    changes.hidden = updatedWorkflow?.dataset.runId !== appliedRun;
+    const details = changes.querySelector("details");
+    if (details && changeDetails?.open) details.open = true;
+  }
+  for (const select of document.querySelectorAll("#scheduling-decisions select")) {
+    const selected = decisions.get(select.form.elements.session_id.value);
+    if ([...select.options].some((option) => option.value === selected)) select.value = selected;
+  }
   showTimetableView();
 }
 
@@ -211,11 +230,11 @@ document.addEventListener("submit", async (event) => {
   const buttons = [...document.querySelectorAll("[data-agent-job] button[type=submit]")];
   buttons.forEach((button) => { button.disabled = true; });
   const status = document.getElementById(form.dataset.statusTarget);
-  for (const other of document.querySelectorAll("#scheduling-run-status, #scheduling-repair-status")) {
+  for (const other of document.querySelectorAll("#scheduling-run-status, #scheduling-repair-status, #scheduling-decision-status")) {
     if (other !== status) other.hidden = true;
   }
   status.hidden = false;
-  status.textContent = "Scheduling is running. Watch the agent cards for updates.";
+  status.textContent = "Scheduling is running.";
   void refreshAgents();
 
   try {
@@ -241,8 +260,8 @@ document.addEventListener("submit", async (event) => {
     status.textContent = payload.get("action") === "save_automation"
       ? "Cohort choices saved for automatic runs."
       : unresolved
-      ? `Scheduling finished. ${unresolved} ${unresolved === 1 ? "course needs" : "courses need"} review under Unresolved.`
-      : "Scheduling finished. View the result in Published timetable.";
+      ? `Scheduling finished. ${unresolved} ${unresolved === 1 ? "session needs" : "sessions need"} review.`
+      : "Scheduling finished.";
   } catch {
     status.textContent = "Could not load the scheduling result. Refresh the dashboard to check the timetable.";
   } finally {
@@ -251,8 +270,10 @@ document.addEventListener("submit", async (event) => {
     submitter?.classList.remove("is-submitting");
     if (restoreFocus && document.activeElement === document.body) {
       const replacement = submitter.isConnected ? submitter : [...document.querySelectorAll("[data-agent-job] button")]
-        .find((button) => button.form.dataset.statusTarget === form.dataset.statusTarget && button.value === submitter.value);
+        .find((button) => button.form.dataset.statusTarget === form.dataset.statusTarget && button.value === submitter.value
+          && button.form.elements.session_id?.value === form.elements.session_id?.value);
       replacement?.focus({ preventScroll: true });
+      if (!replacement && status.id === "scheduling-decision-status") status.focus({ preventScroll: true });
     }
     void refreshAgents();
   }

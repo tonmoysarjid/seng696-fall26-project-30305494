@@ -1,0 +1,36 @@
+{% if unresolved %}
+<p>{{ unresolved | length }} {{ 'session needs' if unresolved | length == 1 else 'sessions need' }} review.</p>
+<ul class="scheduling-decision-list">
+  {% for item in unresolved %}
+  <li>
+    <strong>{{ item.course }}</strong>
+    <ul class="scheduling-decision-reasons">
+      {% for issue in item.issues %}<li>{{ issue }}</li>{% endfor %}
+    </ul>
+    {% if item.cohort_options %}
+    <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-decision-status">
+      <input type="hidden" name="session_id" value="{{ item.session_id }}">
+      <input type="hidden" name="epoch_id" value="{{ item.epoch_id }}">
+      <label>Choose a cohort
+        <select name="cohort_id" required>
+          <option value="">Select a cohort</option>
+          {% for cohort in item.cohort_options %}<option value="{{ cohort.id }}">{{ cohort.name }}{% if cohort.year_label != "—" %} · {{ cohort.year_label }}{% endif %}</option>{% endfor %}
+        </select>
+      </label>
+      <button type="submit" name="action" value="resolve_cohort">Assign and retry</button>
+    </form>
+    {% elif 'COHORT_APPROVAL_REQUIRED' in item.reasons %}
+    <a href="/cohorts">Manage eligible cohorts</a>
+    {% elif 'REPLY_TIMEOUT' not in item.reasons or item.reasons | length > 1 %}
+    <a href="/courses?view=edit&amp;id={{ item.course_id | urlencode }}">Review course settings</a>
+    {% else %}
+    <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-decision-status">
+      <button type="submit" name="action" value="retry">Retry scheduling</button>
+    </form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p>No scheduling decisions are waiting for you.</p>
+{% endif %}
