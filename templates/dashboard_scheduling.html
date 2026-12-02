@@ -121,6 +121,28 @@
           </div>
         </form>
         {% endif %}
+        {% if session_count %}
+        <div class="scheduling-lecturer-load">
+          <h4>Lecturer workload</h4>
+          <p>{{ courses_without_lecturer }} {{ "course needs" if courses_without_lecturer == 1 else "courses need" }} a lecturer.
+            The agents prioritize eligible lecturers with fewer assigned courses when they find a feasible timetable slot.</p>
+          {% if account_lecturers %}
+          <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
+            <button type="submit" name="action" value="auto_assign_lecturers">Auto-assign lecturers</button>
+          </form>
+          <details>
+            <summary>View course loads</summary>
+            <dl>
+              {% for lecturer in account_lecturers %}
+              <div><dt>{{ lecturer.name }}</dt><dd>{{ lecturer.course_count }} {{ "course" if lecturer.course_count == 1 else "courses" }}</dd></div>
+              {% endfor %}
+            </dl>
+          </details>
+          {% else %}
+          <p>Add an active lecturer account before assigning courses.</p>
+          {% endif %}
+        </div>
+        {% endif %}
         {% if not session_count %}
         <p><a href="/courses?view=create">Add a course</a> to start scheduling{% if not cohorts %}, or load five sample courses to try the agents{% endif %}.</p>
         {% if not cohorts %}

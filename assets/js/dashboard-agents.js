@@ -92,6 +92,7 @@ async function loadDashboard(search) {
 
 function applyDashboardResult(updated) {
   const changeDetails = document.querySelector("#scheduling-changes details");
+  const lecturerLoadsOpen = document.querySelector(".scheduling-lecturer-load details")?.open;
   const decisions = new Map(
     [...document.querySelectorAll("#scheduling-decisions select")].map((select) => [
       select.form.elements.session_id.value, select.value,
@@ -116,6 +117,8 @@ function applyDashboardResult(updated) {
   for (const input of document.querySelectorAll("#scheduling-controls input[name=approved_cohorts]")) {
     if (edits.has(input.value)) input.checked = edits.get(input.value);
   }
+  const lecturerLoads = document.querySelector(".scheduling-lecturer-load details");
+  if (lecturerLoads && lecturerLoadsOpen) lecturerLoads.open = true;
   const updatedWorkflow = updated.querySelector("[data-scheduling-flow]");
   appliedRun = completedRun(updatedWorkflow) ?? appliedRun;
   const changes = document.querySelector("#scheduling-changes");

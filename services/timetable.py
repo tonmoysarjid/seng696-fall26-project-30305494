@@ -184,8 +184,13 @@ class TimetableService:
                     session_count=db.execute("SELECT count(*) FROM sessions").fetchone()[0],
                     publication=db.execute("SELECT max(version) FROM publications").fetchone()[0],
                     rooms=db.execute("SELECT id, name FROM rooms WHERE operational = 1 ORDER BY name").fetchall(),
+                    courses_without_lecturer=db.execute(
+                        "SELECT count(*) FROM courses WHERE lecturer_id IS NULL"
+                    ).fetchone()[0],
                     account_lecturers=db.execute(
-                        """SELECT l.id, l.name FROM lecturers l JOIN users u ON u.id = l.user_id
+                        """SELECT l.id, l.name,
+                                  (SELECT count(*) FROM courses c WHERE c.lecturer_id = l.id) AS course_count
+                           FROM lecturers l JOIN users u ON u.id = l.user_id
                            WHERE u.role = 'LECTURER' AND u.active = 1 ORDER BY l.name COLLATE NOCASE, l.id"""
                     ).fetchall(),
                     courses=db.execute(

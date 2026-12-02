@@ -556,6 +556,12 @@
 .scheduling-run-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .scheduling-run-actions button[value="save_automation"] { border-color: #a5c8c0; background: #eff8f5; color: #17564d; }
 .scheduling-run p, .scheduling-repair-help { margin: .45rem 0 .85rem; color: #4c6273; }
+.scheduling-lecturer-load { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #cfdce5; }
+.scheduling-lecturer-load details { margin-top: .75rem; }
+.scheduling-lecturer-load summary { cursor: pointer; }
+.scheduling-lecturer-load dl { margin: .45rem 0 0; }
+.scheduling-lecturer-load dl > div { display: flex; justify-content: space-between; gap: .75rem; padding: .3rem 0; }
+.scheduling-lecturer-load dd { margin: 0; flex-shrink: 0; }
 .scheduling-cohorts { min-width: 0; margin: 0 0 .9rem; padding: 0; border: 0; }
 .scheduling-cohorts legend { padding: 0; font-weight: 700; }
 .scheduling-cohorts p { margin: .15rem 0 .5rem; font-size: .875rem; }

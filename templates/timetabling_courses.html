@@ -35,12 +35,13 @@
     <label for="course-name">Course name</label>
     <input id="course-name" name="name" value="{{ name | default('') }}" maxlength="120" required>
     <label for="course-lecturer">Lecturer</label>
-    <select id="course-lecturer" name="lecturer_id">
-      <option value="">Let agents assign during scheduling</option>
+    <select id="course-lecturer" name="lecturer_id" aria-describedby="course-lecturer-help">
+      <option value="">Auto-assign by course load</option>
       {% for lecturer in lecturers %}
       <option value="{{ lecturer.id }}"{% if lecturer.id == lecturer_id %} selected{% endif %}>{{ lecturer.name }}</option>
       {% endfor %}
     </select>
+    <p id="course-lecturer-help">With auto-assign selected, saving starts a search for an available lecturer with a lighter course load and a feasible timetable slot.</p>
     <label for="course-year">Target study year</label>
     <select id="course-year" name="target_year">
       <option value="">Any year</option>
@@ -79,7 +80,7 @@
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if cohorts_unassigned or lecturers_unassigned %}
   <p class="success" role="status">All course {{ "lecturers" if lecturers_unassigned else "cohorts" }} unassigned. <a href="/dashboard#scheduling">Open Scheduling</a> to assign them again.</p>
-  {% elif created %}<p class="success" role="status">Course added. <a href="/dashboard#scheduling">Open Scheduling</a> to schedule it.</p>
+  {% elif created %}<p class="success" role="status">Course added. <a href="/dashboard#scheduling">Review the scheduling result</a>.</p>
   {% elif updated %}<p class="success" role="status">Course updated.</p>{% endif %}
   {% if courses %}
   <div class="table-scroll">

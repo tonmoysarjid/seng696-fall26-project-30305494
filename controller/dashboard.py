@@ -52,6 +52,8 @@ class DashboardController:
                 error = await self.coordinator.auto_schedule("Sample timetable loaded")
         elif action == "retry":
             error = await self.coordinator.auto_schedule("Scheduling retried")
+        elif action == "auto_assign_lecturers":
+            error = await self.coordinator.auto_schedule("Lecturer load balancing requested")
         elif action in ("schedule", "save_automation"):
             approved_cohorts = form.getall("approved_cohorts", [])
             if any(not isinstance(cohort, str) or not cohort for cohort in approved_cohorts):
