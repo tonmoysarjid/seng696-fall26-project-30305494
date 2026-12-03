@@ -9,9 +9,12 @@
 <section id="lecturer-directory" class="dashboard-panel workspace-user-list" tabindex="-1" aria-labelledby="lecturer-heading">
   <header class="workspace-user-heading">
     <h1 id="lecturer-heading">Lecturers</h1>
-    <a class="workspace-primary-link" href="/users">Manage accounts</a>
+    <div class="course-actions">
+      <a class="workspace-primary-link" href="/lecturers/availability">Lecturer availability</a>
+      <a href="/users">Manage accounts</a>
+    </div>
   </header>
-  <p>Lecturers select their teaching times in My availability. Scheduling agents use only the slots they mark available.</p>
+  <p>Open a lecturer’s weekly availability to see their teaching slots and scheduled classes.</p>
   {% if lecturers %}
   <div class="table-scroll">
     <table>
@@ -27,6 +30,8 @@
           <td>{{ lecturer.course_count }}</td>
           <td class="lecturer-availability">
             {{ availability_times(lecturer.available_by_day) }}
+            <a class="lecturer-availability-link" href="/lecturers/availability?id={{ lecturer.id | urlencode }}"
+               aria-label="View availability for {{ lecturer.name }}">View weekly slots</a>
           </td>
         </tr>
         {% endfor %}

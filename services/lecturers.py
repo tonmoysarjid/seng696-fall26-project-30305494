@@ -32,17 +32,25 @@ class LecturerService:
             for lecturer in lecturers
         ]
 
-    def availability(self, email):
+    def lecturer(self, *, lecturer_id=None, email=None):
+        rows = self.database.query(
+            """SELECT l.id, l.name, u.active FROM lecturers l
+               JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER'
+               WHERE (? IS NOT NULL AND l.id = ?) OR (? IS NOT NULL AND u.email = ?)""",
+            (lecturer_id, lecturer_id, email, email),
+        )
+        return rows[0] if rows else None
+
+    def availability(self, lecturer_id):
         rows = self.database.query(
             """SELECT s.id, s.weekday, s.start_minute, s.end_minute, a.allowed,
                       EXISTS (SELECT 1 FROM assignments p WHERE p.lecturer_id = l.id
                               AND p.slot_id = s.id AND p.state = 'PUBLISHED') AS has_class
-               FROM lecturers l JOIN users u ON u.id = l.user_id
-               JOIN lecturer_availability a ON a.lecturer_id = l.id
+               FROM lecturers l JOIN lecturer_availability a ON a.lecturer_id = l.id
                JOIN slots s ON s.id = a.slot_id AND s.enabled = 1
-               WHERE u.email = ? AND u.role = 'LECTURER' AND u.active = 1
+               WHERE l.id = ?
                ORDER BY s.weekday, s.start_minute""",
-            (email,),
+            (lecturer_id,),
         )
         days = {day: [] for day in DAYS}
         for row in rows:

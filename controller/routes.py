@@ -40,6 +40,9 @@ def register_web_routes(web_app, auth: AuthService, timetable, coordinator, agen
     web_app.add_get("/cohorts", cohorts.page, "timetabling_cohorts.html")
     web_app.add_post("/cohorts", cohorts.save, "timetabling_cohorts.html")
     web_app.add_get("/lecturers", lecturers.page, "timetabling_lecturers.html")
+    for path in ("/lecturers/availability", "/lecturers/availability/"):
+        web_app.add_get(path, lecturers.managed_availability_page, "timetabling_availability.html")
+        web_app.add_post(path, lecturers.save_managed_availability, "timetabling_availability.html")
     web_app.add_get("/availability", lecturers.availability_page, "timetabling_availability.html")
     web_app.add_post("/availability", lecturers.save_availability, "timetabling_availability.html")
     for path in ("/timeslots", "/configure"):

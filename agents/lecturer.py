@@ -23,8 +23,8 @@ class LecturerAgent(ResourceAgent):
                 return {"withdrawn": True} if changed else {"error": "LECTURER_SLOT_ALREADY_UNAVAILABLE"}
             lecturer = db.execute(
                 """SELECT l.id FROM lecturers l JOIN users u ON u.id = l.user_id
-                   WHERE u.email = ? AND u.role = 'LECTURER' AND u.active = 1""",
-                (data["email"],),
+                   WHERE (l.id = ? OR u.email = ?) AND u.role = 'LECTURER' AND u.active = 1""",
+                (data.get("lecturer_id"), data.get("email")),
             ).fetchone()
             if lecturer is None:
                 return {"error": "LECTURER_ACCOUNT_UNAVAILABLE"}

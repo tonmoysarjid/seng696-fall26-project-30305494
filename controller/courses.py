@@ -1,8 +1,10 @@
 import re
 from functools import partial
+from urllib.parse import urlencode
 
 from aiohttp import web
 
+from controller.dashboard import SCHEDULING_ISSUES
 from services.cohorts import STUDY_YEARS
 
 
@@ -15,6 +17,11 @@ class CoursesController:
         view = request.query.get("view")
         if view == "edit":
             return self.edit_context(request.query.get("id", ""))
+        if view == "delete":
+            course = self.courses.get_course(request.query.get("id", ""))
+            if course is None:
+                raise web.HTTPNotFound()
+            return {"confirm_remove": course}
         if view == "create":
             return {"creating": True, **self.courses.form_options()}
         if view in ("unassign-cohorts", "unassign-lecturers"):
@@ -22,9 +29,17 @@ class CoursesController:
         return self.list_context(request)
 
     def list_context(self, request):
+        created = request.query.get("created") == "1"
+        result = self.courses.scheduling_result(
+            request.query.get("course"), request.query.get("run"),
+        ) if created else None
+        if result:
+            result["issues"] = [SCHEDULING_ISSUES.get(reason, reason) for reason in dict.fromkeys(result["reasons"])]
         return {
             "courses": self.courses.list_courses(),
-            "created": request.query.get("created") == "1",
+            "created": created,
+            "creation_result": result,
+            "removal_result": self.courses.removal_result(request.query["removed"]) if request.query.get("removed") else None,
             "updated": request.query.get("updated") == "1",
             "cohorts_unassigned": request.query.get("cohorts_unassigned") == "1",
             "lecturers_unassigned": request.query.get("lecturers_unassigned") == "1",
@@ -43,6 +58,19 @@ class CoursesController:
     async def save(self, request):
         form = await request.post()
         action = form.get("action")
+        if action == "delete":
+            code = form.get("course_id")
+            if not isinstance(code, str) or not code:
+                raise web.HTTPBadRequest()
+            course = self.courses.get_course(code)
+            if course is None:
+                raise web.HTTPNotFound()
+            error = await self.coordinator.auto_schedule(
+                f"{course['name']} removed", configuration_change=partial(self.courses.remove_course, code=code),
+            )
+            if error:
+                return {"confirm_remove": course, "error": error}
+            return web.HTTPSeeOther(f"/courses?{urlencode({'removed': code})}")
         if action in ("unassign_cohorts", "unassign_lecturers"):
             change = self.courses.unassign_cohorts if action == "unassign_cohorts" else self.courses.unassign_lecturers
             trigger = "Course cohorts unassigned" if action == "unassign_cohorts" else "Course lecturers unassigned"
@@ -81,4 +109,7 @@ class CoursesController:
         error = await self.coordinator.auto_schedule(trigger, configuration_change=change)
         if error:
             return {**context, "error": error}
-        return web.HTTPSeeOther("/courses?updated=1" if edit_id else "/courses?created=1")
+        if edit_id:
+            return web.HTTPSeeOther("/courses?updated=1")
+        query = urlencode({"created": 1, "course": fields["code"].strip().upper(), "run": self.coordinator.workflow["epoch_id"]})
+        return web.HTTPSeeOther(f"/courses?{query}")

@@ -1,11 +1,23 @@
 {% extends "timetabling_workspace.html" %}
 {% set workspace_page = "courses" %}
-{% set workspace_title = "Unassign all " ~ confirm_unassign if confirm_unassign else "Edit course" if editing else "Add a course" if creating else "Courses" %}
+{% set workspace_title = "Delete course" if confirm_remove else "Unassign all " ~ confirm_unassign if confirm_unassign else "Edit course" if editing else "Add a course" if creating else "Courses" %}
 {% set workspace_target = "course-management" %}
 
 {% block title %}{{ workspace_title }}{% endblock %}
 {% block workspace_content %}
-{% if confirm_unassign %}
+{% if confirm_remove %}
+<section id="course-management" class="dashboard-panel workspace-user-panel" tabindex="-1" aria-labelledby="course-heading">
+  <h1 id="course-heading">Delete {{ confirm_remove.code }}?</h1>
+  <p>The Timetable Coordinator will remove {{ confirm_remove.name }}, release its cohort booking, and ask the Lecturer and Room agents to release their bookings.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form class="course-actions" method="post" action="/courses" data-course-job="delete">
+    <input type="hidden" name="course_id" value="{{ confirm_remove.code }}">
+    <input type="hidden" name="action" value="delete">
+    <button class="slot-delete-button" type="submit">Delete course</button>
+    <a class="workspace-user-edit" href="/courses">Cancel</a>
+  </form>
+</section>
+{% elif confirm_unassign %}
 <section id="course-management" class="dashboard-panel workspace-user-panel" tabindex="-1" aria-labelledby="course-heading">
   <h1 id="course-heading">{{ workspace_title }}?</h1>
   {% if confirm_unassign == "lecturers" %}
@@ -24,7 +36,7 @@
   <h1 id="course-heading">{{ workspace_title }}</h1>
   {% if editing %}<p>Changes that affect a published class will trigger a scheduling review.</p>{% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  <form method="post" action="/courses">
+  <form method="post" action="/courses"{% if creating %} data-course-job="create"{% endif %}>
     <label for="course-code">Course code</label>
     {% if editing %}
     <input type="hidden" name="edit_id" value="{{ code }}">
@@ -80,10 +92,59 @@
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if cohorts_unassigned or lecturers_unassigned %}
   <p class="success" role="status">All course {{ "lecturers" if lecturers_unassigned else "cohorts" }} unassigned. <a href="/dashboard#scheduling">Open Scheduling</a> to assign them again.</p>
+  {% elif removal_result %}
+  <section class="course-removal-result" aria-labelledby="course-agent-result-heading">
+    <div class="course-removal-summary">
+      <div role="status">
+        <h2 id="course-agent-result-heading">{{ removal_result.id }} removed</h2>
+        <p>{% if not removal_result.reservations %}There were no bookings to release.{% elif removal_result.lecturer_released == removal_result.reservations and removal_result.room_released == removal_result.reservations %}The agents released the cohort, lecturer, and room bookings.{% else %}The Timetable Coordinator released the cohort booking. Resource acknowledgements are pending.{% endif %}</p>
+      </div>
+      <a href="/dashboard#scheduling">Open Scheduling</a>
+    </div>
+    {% if removal_result.reservations %}
+    <details>
+      <summary>View agent activity</summary>
+      <dl class="course-removal-agents">
+        <div><dt>Timetable Coordinator</dt><dd>Released the cohort booking and requested the lecturer and room releases.</dd></div>
+        <div><dt>Lecturer Agent</dt><dd>{% if removal_result.lecturer_released == removal_result.reservations %}Released the lecturer booking.{% else %}Lecturer release is awaiting acknowledgement.{% endif %}</dd></div>
+        <div><dt>Room Agent</dt><dd>{% if removal_result.room_released == removal_result.reservations %}Released the room booking.{% else %}Room release is awaiting acknowledgement.{% endif %}</dd></div>
+      </dl>
+    </details>
+    {% endif %}
+  </section>
+  {% elif creation_result %}
+  <section class="course-agent-result" aria-labelledby="course-agent-result-heading">
+    <h2 id="course-agent-result-heading">Scheduling result for {{ creation_result.id }}</h2>
+    <ol class="course-agent-steps">
+      <li><strong>Course saved</strong><span>{{ creation_result.name }}</span></li>
+      <li>
+        <strong>Lecturer assignment</strong>
+        {% if creation_result.agent_lecturer %}
+        <span>The agents assigned <b>{{ creation_result.agent_lecturer }}</b>.</span>
+        <small>The Lecturer Agent checked availability. The Course Agent ranked feasible options by course load.</small>
+        {% elif creation_result.lecturer %}
+        <span>The timetable uses <b>{{ creation_result.lecturer }}</b>, the lecturer selected on the form.</span>
+        {% else %}
+        <span>See the scheduling result for blockers.</span>
+        {% endif %}
+      </li>
+      <li>
+        {% if creation_result.publication_version %}
+        <strong>Timetable published</strong><span>{{ creation_result.placement }}</span>
+        {% elif creation_result.placement %}
+        <strong>Awaiting publication</strong><span>{{ creation_result.placement }}</span>
+        {% else %}
+        <strong>Needs review</strong>
+        <ul>{% for issue in creation_result.issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+        {% endif %}
+      </li>
+    </ol>
+    <a href="/dashboard#scheduling">Open Scheduling</a>
+  </section>
   {% elif created %}<p class="success" role="status">Course added. <a href="/dashboard#scheduling">Review the scheduling result</a>.</p>
   {% elif updated %}<p class="success" role="status">Course updated.</p>{% endif %}
   {% if courses %}
-  <div class="table-scroll">
+  <div class="table-scroll course-table-scroll" tabindex="0" role="region" aria-label="Course list">
     <table>
       <thead>
         <tr>
@@ -96,15 +157,55 @@
         <tr>
           <th scope="row">{{ course.id }}</th><td>{{ course.name }}</td><td>{{ course.lecturer }}</td>
           <td>{{ "Year " ~ course.target_year if course.target_year else "Any year" }}</td><td>{{ course.cohort }}</td><td>{{ course.enrolment }}</td><td>{{ course.state | title }}</td>
-          <td><a class="workspace-user-edit" href="/courses?view=edit&amp;id={{ course.id | urlencode }}" aria-label="Edit {{ course.id }}">Edit</a></td>
+          <td><div class="course-row-actions">
+            <a class="workspace-user-edit" href="/courses?view=edit&amp;id={{ course.id | urlencode }}" aria-label="Edit {{ course.id }}">Edit</a>
+            <a class="workspace-user-edit slot-delete-link" href="/courses?view=delete&amp;id={{ course.id | urlencode }}" data-delete-course="{{ course.id }}" aria-label="Delete {{ course.id }}">Delete</a>
+          </div></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  <form method="post" action="/courses" data-course-job="delete" hidden>
+    <input type="hidden" name="action" value="delete">
+    <input type="hidden" name="course_id">
+  </form>
   {% else %}
   <p>No courses yet.</p>
   {% endif %}
 </section>
 {% endif %}
+{% if creating or confirm_remove or courses %}
+<dialog class="course-agent-dialog {{ 'agent-a4' if confirm_remove else 'agent-a1' }}" aria-labelledby="course-dialog-title">
+  <header class="course-agent-dialog-header">
+    {% if creating %}{% include "agent_portrait.html" %}{% endif %}
+    <h2 id="course-dialog-title"></h2>
+  </header>
+  <p class="course-agent-progress" data-course-progress role="status"></p>
+  {% if not creating %}
+  <ul class="course-delete-agents">
+    {% for agent, name, task in [
+      ('a4', 'Timetable Coordinator', 'Leads the release and clears the cohort booking'),
+      ('a2', 'Lecturer Agent', 'Frees the lecturer’s slot'),
+      ('a3', 'Room Agent', 'Frees the room’s slot'),
+    ] %}
+    <li class="agent-{{ agent }}">
+      {% include "agent_portrait.html" %}
+      <strong>{{ name }}</strong>
+      <small>{{ task }}</small>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <div class="course-agent-track" aria-hidden="true"></div>
+  <div class="course-actions course-agent-dialog-actions">
+    {% if not creating %}<button class="slot-delete-button" type="button" data-course-confirm hidden>Delete course</button>{% endif %}
+    <button type="button" data-course-close hidden>Close</button>
+  </div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block workspace_scripts %}
+{% if creating or confirm_remove or courses %}<script src="/assets/js/course-creation.js" defer></script>{% endif %}
 {% endblock %}

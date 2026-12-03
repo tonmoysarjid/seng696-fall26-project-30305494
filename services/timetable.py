@@ -169,7 +169,7 @@ class TimetableService:
                        JOIN courses c ON c.id = s.course_id
                        LEFT JOIN lecturers l ON l.id = c.lecturer_id
                        LEFT JOIN cohorts g ON g.id = c.cohort_id
-                       WHERE s.state = 'UNRESOLVED' AND u.epoch_id = (
+                       WHERE s.state = 'UNRESOLVED' AND c.deleted_at IS NULL AND u.epoch_id = (
                            SELECT max(epoch_id) FROM unresolved_requests WHERE session_id = s.id
                        ) ORDER BY c.name COLLATE NOCASE, c.id"""
                 ).fetchall()
@@ -181,11 +181,13 @@ class TimetableService:
                         for cohort in context["cohorts"]
                         if can_assign_cohort(cohort["name"], term)
                     ],
-                    session_count=db.execute("SELECT count(*) FROM sessions").fetchone()[0],
+                    session_count=db.execute(
+                        "SELECT count(*) FROM sessions s JOIN courses c ON c.id = s.course_id WHERE c.deleted_at IS NULL"
+                    ).fetchone()[0],
                     publication=db.execute("SELECT max(version) FROM publications").fetchone()[0],
                     rooms=db.execute("SELECT id, name FROM rooms WHERE operational = 1 ORDER BY name").fetchall(),
                     courses_without_lecturer=db.execute(
-                        "SELECT count(*) FROM courses WHERE lecturer_id IS NULL"
+                        "SELECT count(*) FROM courses WHERE lecturer_id IS NULL AND deleted_at IS NULL"
                     ).fetchone()[0],
                     account_lecturers=db.execute(
                         """SELECT l.id, l.name,
@@ -195,7 +197,8 @@ class TimetableService:
                     ).fetchall(),
                     courses=db.execute(
                         """SELECT c.id, c.name, coalesce(l.name, 'Unassigned') AS lecturer FROM courses c
-                           LEFT JOIN lecturers l ON l.id = c.lecturer_id AND l.user_id IS NOT NULL ORDER BY c.name"""
+                           LEFT JOIN lecturers l ON l.id = c.lecturer_id AND l.user_id IS NOT NULL
+                           WHERE c.deleted_at IS NULL ORDER BY c.name"""
                     ).fetchall(),
                     slots=[
                         {"id": row["id"], "label": f"{DAYS[row['weekday'] - 1]} {format_slot_time(row['start_minute'])}"}

@@ -114,7 +114,7 @@ class CoordinatorAgent(MessageAgent):
                 """SELECT c.id, c.name, c.target_year
                    FROM sessions s JOIN courses c ON c.id = s.course_id
                    JOIN unresolved_requests u ON u.session_id = s.id
-                   WHERE s.id = ? AND s.state = 'UNRESOLVED' AND c.cohort_id IS NULL
+                   WHERE s.id = ? AND s.state = 'UNRESOLVED' AND c.cohort_id IS NULL AND c.deleted_at IS NULL
                      AND u.epoch_id = ? AND u.epoch_id = (
                          SELECT max(epoch_id) FROM unresolved_requests WHERE session_id = s.id
                      )
@@ -182,7 +182,8 @@ class CoordinatorAgent(MessageAgent):
             ).lastrowid
             affected = self.invalidate_disruptions(db, epoch)
             sessions = db.execute(
-                """SELECT s.id, c.name FROM sessions s JOIN courses c ON c.id = s.course_id WHERE NOT EXISTS (
+                """SELECT s.id, c.name FROM sessions s JOIN courses c ON c.id = s.course_id
+                   WHERE c.deleted_at IS NULL AND NOT EXISTS (
                        SELECT 1 FROM assignments a WHERE a.session_id = s.id
                          AND a.state IN ('COMMITTED', 'PUBLISHED')
                    )
@@ -235,7 +236,9 @@ class CoordinatorAgent(MessageAgent):
 
     @staticmethod
     def assign_lecturer(db, course_id, lecturer_id):
-        course = db.execute("SELECT lecturer_id FROM courses WHERE id = ?", (course_id,)).fetchone()
+        course = db.execute(
+            "SELECT lecturer_id FROM courses WHERE id = ? AND deleted_at IS NULL", (course_id,)
+        ).fetchone()
         if course is None:
             return "Choose an existing course."
         lecturer = db.execute(
@@ -460,7 +463,8 @@ class CoordinatorAgent(MessageAgent):
     def invalidate_disruptions(self, db, epoch):
         affected = db.execute(
             """WITH checked AS (
-               SELECT a.*, CASE WHEN ts.enabled = 0 THEN 'TIME_SLOT_REMOVED'
+               SELECT a.*, CASE WHEN c.deleted_at IS NOT NULL THEN 'COURSE_REMOVED'
+                                WHEN ts.enabled = 0 THEN 'TIME_SLOT_REMOVED'
                                 WHEN c.lecturer_id IS NOT a.lecturer_id THEN 'LECTURER_REASSIGNED'
                                 WHEN u.id IS NULL THEN 'LECTURER_ACCOUNT_UNAVAILABLE'
                                 WHEN c.cohort_id IS NOT a.cohort_id THEN 'COHORT_REASSIGNED'

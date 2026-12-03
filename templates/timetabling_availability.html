@@ -1,23 +1,49 @@
 {% extends "timetabling_workspace.html" %}
 {% from "availability_times.html" import availability_times %}
-{% set workspace_page = "availability" %}
-{% set workspace_title = "My availability" %}
+{% set workspace_page = "lecturer-availability" if managed else "availability" %}
+{% set workspace_title = "Lecturer availability" if managed else "My availability" %}
 {% set workspace_target = "lecturer-availability" %}
 
 {% block title %}{{ workspace_title }}{% endblock %}
 {% block workspace_content %}
 <section id="lecturer-availability" class="dashboard-panel workspace-user-list" tabindex="-1" aria-labelledby="availability-heading">
+  {% if managed and not lecturer %}
+  <h1 id="availability-heading">Lecturer availability</h1>
+  {% if lecturer_not_found %}<p class="error" role="alert">Lecturer not found. Choose a lecturer below.</p>{% endif %}
+  {% if lecturers %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Lecturer</th><th scope="col">Available teaching slots</th><th scope="col">Weekly view</th></tr></thead>
+      <tbody>
+        {% for person in lecturers %}
+        <tr>
+          <th scope="row">{{ person.name }}{% if not person.active %} <small>(Inactive)</small>{% endif %}</th>
+          <td>{{ availability_times(person.available_by_day) }}</td>
+          <td><a href="/lecturers/availability?id={{ person.id | urlencode }}" aria-label="View weekly slots for {{ person.name }}">View weekly slots</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p>No lecturer accounts found. <a href="/users">Manage accounts</a>.</p>
+  {% endif %}
+  {% else %}
+  {% if managed %}<a href="/lecturers/availability">All lecturer availability</a>{% endif %}
   <header class="workspace-user-heading">
-    <h1 id="availability-heading">My availability</h1>
-    {% if not editing and slots_by_day %}
-    <a class="workspace-primary-link" href="/availability?view=edit">Edit availability</a>
+    <h1 id="availability-heading">{% if managed %}{{ lecturer.name }}’s availability{% else %}My availability{% endif %}</h1>
+    {% if not editing and slots_by_day and lecturer.active %}
+    <a class="workspace-primary-link" href="{{ edit_url }}">Edit availability</a>
     {% endif %}
   </header>
-  {% if notice %}<p class="success" role="status">{{ notice }}</p>{% endif %}
+  {% if notice %}
+  <p class="success" role="status">{{ notice }}{% if managed and availability_saved %} <a href="/dashboard#scheduling">Review the scheduling result</a>.{% endif %}</p>
+  {% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if managed and not lecturer.active %}<p>This lecturer account is inactive.</p>{% endif %}
   {% if editing and slots_by_day %}
-  <p id="availability-help">Select the weekly time slots when you can teach. Unselected slots are unavailable. If you clear a slot with a scheduled class, the agents will try to move it.</p>
-  <form class="availability-form" method="post" action="/availability" aria-describedby="availability-help">
+  <p id="availability-help">Select the lecturer’s weekly teaching slots. If you clear a slot with a scheduled class, the agents will try to move it.</p>
+  <form class="availability-form" method="post" action="{{ availability_url }}" aria-describedby="availability-help">
     <div class="availability-week">
       {% for day, slots in slots_by_day.items() %}
       <fieldset class="availability-day">
@@ -34,15 +60,31 @@
     </div>
     <div class="course-actions">
       <button type="submit">Save availability</button>
-      <a class="workspace-user-edit" href="/availability">Cancel</a>
+      <a class="workspace-user-edit" href="{{ availability_url }}">Cancel</a>
     </div>
   </form>
-  {% elif available_by_day %}
-  {{ availability_times(available_by_day) }}
   {% elif slots_by_day %}
-  <p>No available times selected.</p>
+  {% if not has_available_slots %}<p>No available teaching slots selected.</p>{% endif %}
+  {% if managed and lecturer.active %}<p><a href="{{ timetable_url }}">View this lecturer’s published timetable</a></p>{% endif %}
+  <div class="availability-week">
+    {% for day, slots in slots_by_day.items() %}
+    <section class="availability-day">
+      <h2>{{ day }}</h2>
+      <ul class="availability-slot-list">
+        {% for slot in slots %}
+        <li class="availability-slot{% if slot.has_class %} is-booked{% elif slot.allowed %} is-available{% endif %}">
+          <span>{{ slot.start }}–{{ slot.end }}
+            <small>{% if slot.has_class %}Class scheduled{% elif slot.allowed %}Available{% else %}Unavailable{% endif %}</small>
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
   {% else %}
   <p>No time slots are available to configure yet.</p>
+  {% endif %}
   {% endif %}
 </section>
 {% endblock %}
