@@ -14,7 +14,11 @@ export function updateAgentCard(card, agent) {
   card.dataset.actionCount = actionCount;
   card.dataset.state = agent.state;
   card.classList.toggle("is-running", agent.state === "working");
-  card.querySelector(".agent-status").textContent = agent.status;
+  const status = card.querySelector(".agent-status");
+  const label = card.hasAttribute("data-workflow-agent")
+    ? ({ready: "Available", working: `Working · ${agent.status}`}[agent.state] ?? agent.status)
+    : agent.status;
+  if (status.textContent !== label) status.textContent = label;
   const lastTask = card.querySelector("[data-agent-last-task]");
   if (lastTask) {
     lastTask.textContent = agent.last_task;
@@ -32,4 +36,27 @@ export function updateAgentCard(card, agent) {
     time.textContent = agent.local_time;
     time.hidden = !agent.timestamp;
   }
+}
+
+export function showRunAgentCards(dialog, agents, finished = false) {
+  const dialogAgents = [...dialog.querySelectorAll("[data-splash-agent]")];
+  for (const card of dialogAgents) {
+    const agent = agents.get(card.dataset.splashAgent);
+    const working = !finished && agent?.state === "working";
+    const participated = Boolean(agent && Number(agent.action_count) > Number(card.dataset.startCount));
+    const starting = !finished && card.dataset.splashAgent === dialog.dataset.lead
+      && !working && !participated;
+    card.hidden = !(working || participated || starting);
+    card.classList.toggle("is-running", working);
+    card.toggleAttribute("data-participated", participated && !working);
+    card.toggleAttribute("data-starting", starting);
+    if (!card.hidden) {
+      const detail = card.querySelector("[data-splash-status]");
+      const label = working ? agent.status : starting
+        ? `Up next · ${dialog.dataset.firstTask}`
+        : agent.last_task ? `Last task · ${agent.last_task}` : "Activity recorded";
+      if (detail.textContent !== label) detail.textContent = label;
+    }
+  }
+  dialog.querySelector(".scheduling-dialog-agents").hidden = dialogAgents.every((card) => card.hidden);
 }

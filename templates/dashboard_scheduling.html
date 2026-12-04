@@ -10,6 +10,7 @@
   <header class="scheduling-header">
     <div>
       <h2 id="scheduling-heading">Agent scheduling</h2>
+      <p><a href="#repairs">Open timetable repairs</a></p>
     </div>
     <dl id="scheduling-metrics" class="scheduling-metrics">
       <div><dt>Class sessions</dt><dd>{{ session_count }}</dd></div>
@@ -23,15 +24,15 @@
       <span class="scheduling-flow-state" data-flow-state>{{ workflow_titles.get(workflow_stage, workflow_titles.idle) }}</span>
     </header>
     <div class="scheduling-answers">
-      <section class="scheduling-card">
-        <h4>What changed?</h4>
+      <details class="scheduling-card">
+        <summary>What changed?</summary>
         <p role="status" aria-atomic="true">
           <strong data-flow-trigger{% if not current_flow.trigger %} hidden{% endif %}>{{ current_flow.trigger | default("", true) }}</strong>
           <span data-flow-idle{% if workflow_stage != "idle" %} hidden{% endif %}>Save a timetable change to start the first run.</span>
         </p>
-      </section>
-      <section class="scheduling-card">
-        <h4>What did the agents do about it?</h4>
+      </details>
+      <details class="scheduling-card">
+        <summary>What did the agents do about it?</summary>
         <p class="scheduling-action-summary" role="status" aria-atomic="true">
           <strong data-flow-result{% if workflow_stage != "complete" %} hidden{% endif %}>
             {{ current_flow.published | default(0) }} published · {{ current_flow.unresolved | default(0) }} unresolved
@@ -42,7 +43,7 @@
           </span>
           <span data-flow-course{% if not current_flow.course %} hidden{% endif %}>{{ current_flow.course | default("", true) }}</span>
         </p>
-        <div id="scheduling-changes">
+        <div id="scheduling-changes" data-lecturer-transfers="{{ lecturer_transfers | default(0) }}">
           {% if workflow_stage == "complete" and timetable_changes is not none %}
             {% if timetable_changes %}
             <details>
@@ -63,14 +64,14 @@
             {% endif %}
           {% endif %}
         </div>
-      </section>
-      <section class="scheduling-card scheduling-review">
-        <h4>What needs my decision?</h4>
+      </details>
+      <details class="scheduling-card scheduling-review">
+        <summary>What needs my decision?</summary>
         <div id="scheduling-decisions">
           {% include "dashboard_decisions.html" %}
         </div>
         <p id="scheduling-decision-status" class="scheduling-run-status" role="status" tabindex="-1" hidden></p>
-      </section>
+      </details>
     </div>
     <details class="scheduling-card scheduling-run-details">
       <summary>How the agents schedule classes</summary>
@@ -102,7 +103,7 @@
           {% if scheduling_cohorts %}
           <fieldset class="scheduling-cohorts">
             <legend>Eligible cohorts</legend>
-            <p id="eligible-cohort-help">Agents match courses by target year. Courses without a target year need an approved cohort. Save your selection to reuse it on automatic runs.</p>
+            <p id="eligible-cohort-help">For courses without a cohort, checked cohorts limit the search. Leave all boxes clear to consider every eligible cohort for courses with a target year. Courses with no target year need at least one approved cohort.</p>
             <div class="scheduling-cohort-options">
               {% for cohort in scheduling_cohorts %}
               <label>
@@ -117,18 +118,21 @@
           {% endif %}
           <div class="scheduling-run-actions">
             {% if session_count %}<button type="submit" name="action" value="schedule">Run scheduling now</button>{% endif %}
-            {% if scheduling_cohorts %}<button type="submit" name="action" value="save_automation">Save for automatic runs</button>{% endif %}
+            {% if scheduling_cohorts %}<button type="submit" name="action" value="save_automation">Save defaults and run</button>{% endif %}
           </div>
+          {% if scheduling_cohorts and session_count %}<p><strong>Run scheduling now</strong> uses these choices once. <strong>Save defaults and run</strong> also keeps them for future automatic runs.</p>{% endif %}
         </form>
         {% endif %}
         {% if session_count %}
         <div class="scheduling-lecturer-load">
           <h4>Lecturer workload</h4>
-          <p>{{ courses_without_lecturer }} {{ "course needs" if courses_without_lecturer == 1 else "courses need" }} a lecturer.
-            The agents prioritize eligible lecturers with fewer assigned courses when they find a feasible timetable slot.</p>
+          <p>Redistribute scheduled courses from higher-loaded lecturers to colleagues who are free at the existing class time. The agents recheck the booking before publishing.</p>
+          {% if courses_without_lecturer %}
+          <p>{{ courses_without_lecturer }} {{ "course still needs" if courses_without_lecturer == 1 else "courses still need" }} a lecturer. Use Run scheduling now to fill open assignments.</p>
+          {% endif %}
           {% if account_lecturers %}
           <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
-            <button type="submit" name="action" value="auto_assign_lecturers">Auto-assign lecturers</button>
+            <button type="submit" name="action" value="redistribute_lecturers"{% if account_lecturers | length < 2 %} disabled{% endif %}>Redistribute lecturer load</button>
           </form>
           <details>
             <summary>View course loads</summary>
@@ -146,7 +150,7 @@
         {% if not session_count %}
         <p><a href="/courses?view=create">Add a course</a> to start scheduling{% if not cohorts %}, or load five sample courses to try the agents{% endif %}.</p>
         {% if not cohorts %}
-        <form method="post" action="/dashboard">
+        <form method="post" action="/dashboard" data-agent-job data-status-target="scheduling-run-status">
           <button type="submit" name="action" value="seed">Load sample data</button>
         </form>
         {% endif %}
@@ -167,7 +171,7 @@
             {% include "agent_portrait.html" %}
             <div>
               <h4>{{ agent.name }}</h4>
-              <p class="agent-status">{{ agent.status }}</p>
+              <p class="agent-status">{{ "Available" if agent.state == "ready" else "Working · " ~ agent.status if agent.state == "working" else agent.status }}</p>
               <small class="agent-last-task"{% if not agent.last_task %} hidden{% endif %}>Last task · <span data-agent-last-task>{{ agent.last_task }}</span></small>
             </div>
           </header>
@@ -180,62 +184,5 @@
     </section>
   </div>
 
-  <div id="scheduling-repairs">
-    {% if session_count %}
-    <section aria-labelledby="scheduling-repair-heading">
-      <header class="scheduling-section-heading">
-        <h3 id="scheduling-repair-heading">Repair the timetable</h3>
-        <a href="#timetable">View published timetable</a>
-      </header>
-      <div class="scheduling-repair-grid">
-        {% if rooms %}
-        <form class="scheduling-card" method="post" action="/dashboard" data-agent-job data-status-target="scheduling-repair-status">
-          <h4>Room closure</h4>
-          <label for="room">Room</label>
-          <select id="room" name="room_id" required>
-            <option value="">Choose a room</option>
-            {% for room in rooms %}<option value="{{ room.id }}">{{ room.name }}</option>{% endfor %}
-          </select>
-          <button type="submit" name="action" value="close_room">Close room and repair</button>
-        </form>
-        {% endif %}
-        {% if account_lecturers and slots %}
-        <form class="scheduling-card" method="post" action="/dashboard" data-agent-job data-status-target="scheduling-repair-status">
-          <h4>Lecturer unavailability</h4>
-          <label for="lecturer">Lecturer</label>
-          <select id="lecturer" name="lecturer_id" required>
-            <option value="">Choose a lecturer</option>
-            {% for lecturer in account_lecturers %}<option value="{{ lecturer.id }}">{{ lecturer.name }}</option>{% endfor %}
-          </select>
-          <label for="slot">Unavailable time slot</label>
-          <select id="slot" name="slot_id" required>
-            <option value="">Choose a slot</option>
-            {% for slot in slots %}<option value="{{ slot.id }}">{{ slot.label }}</option>{% endfor %}
-          </select>
-          <button type="submit" name="action" value="withdraw">Mark unavailable and repair</button>
-        </form>
-        {% endif %}
-        {% if account_lecturers and courses %}
-        <form class="scheduling-card" method="post" action="/dashboard" data-agent-job data-status-target="scheduling-repair-status">
-          <h4>Lecturer assignment</h4>
-          <label for="assignment-course">Course</label>
-          <select id="assignment-course" name="course_id" required>
-            <option value="">Choose a course</option>
-            {% for course in courses %}<option value="{{ course.id }}">{{ course.name }} · {{ course.lecturer }}</option>{% endfor %}
-          </select>
-          <label for="assignment-lecturer">New lecturer</label>
-          <select id="assignment-lecturer" name="lecturer_id" required>
-            <option value="">Choose a lecturer account</option>
-            {% for lecturer in account_lecturers %}<option value="{{ lecturer.id }}">{{ lecturer.name }}</option>{% endfor %}
-          </select>
-          <button type="submit" name="action" value="assign_lecturer">Assign lecturer and reschedule</button>
-        </form>
-        {% endif %}
-      </div>
-      {% if not account_lecturers %}<p class="scheduling-repair-help">Add an active lecturer in <a href="/users">Users</a> to manage lecturer assignments and availability.</p>{% endif %}
-    </section>
-    {% endif %}
-  </div>
-  <p id="scheduling-repair-status" role="status" hidden></p>
 </section>
 {% endif %}

@@ -12,12 +12,33 @@ class RoomAgent(ResourceAgent):
         if action == "room_options":
             if sender != "course@localhost":
                 return {"error": "UNAUTHORIZED_SENDER"}
-            return {"options": self.room_options(data["session_id"])}
-        if action != "close":
+            session_id = data["session_id"]
+            excluded_room = data.get("excluded_room")
+            options = self.room_options(session_id, excluded_room=excluded_room)
+            if not options and self.database.query(
+                """SELECT 1 FROM sessions s JOIN courses c ON c.id = s.course_id
+                   WHERE s.id = ? AND c.enrolment > (
+                       SELECT max(capacity) FROM rooms WHERE operational = 1 AND id IS NOT ?
+                   )""",
+                (session_id, excluded_room),
+            ):
+                return {"error": "NO_ALTERNATIVE_ROOM_WITH_CAPACITY" if excluded_room else "NO_ROOM_WITH_CAPACITY"}
+            return {"options": options}
+        if action not in ("close", "free_room"):
             return await super().handle(sender, message_id, action, data)
         if sender != "coordinator@localhost":
             return {"error": "UNAUTHORIZED_SENDER"}
         room_id = data["room_id"]
+        if action == "free_room":
+            with self.database.transaction(write=False) as db:
+                room = db.execute("SELECT name FROM rooms WHERE id = ? AND operational = 1", (room_id,)).fetchone()
+                if room is None:
+                    return {"error": "Choose an open room to free up."}
+                bookings = db.execute(
+                    "SELECT id FROM assignments WHERE room_id = ? AND state IN ('PUBLISHED', 'COMMITTED')",
+                    (room_id,),
+                ).fetchall()
+                return {"room": room["name"], "bookings": [booking["id"] for booking in bookings]}
         with self.database.transaction() as db:
             room = db.execute("SELECT operational FROM rooms WHERE id = ?", (room_id,)).fetchone()
             if room is None:
@@ -26,14 +47,14 @@ class RoomAgent(ResourceAgent):
                 db.execute("UPDATE rooms SET operational = 0, version = version + 1 WHERE id = ?", (room_id,))
         return {"closed": True}
 
-    def room_options(self, session_id):
+    def room_options(self, session_id, *, excluded_room=None):
         rows = self.database.query(
             """SELECT s.id AS slot_id, r.id AS room_id, r.version AS room_version,
                       r.capacity - c.enrolment AS spare_capacity
                FROM sessions se JOIN courses c ON c.id = se.course_id
                JOIN rooms r ON r.operational = 1 AND r.capacity >= c.enrolment
                JOIN slots s ON s.enabled = 1
-               WHERE se.id = ?
+               WHERE se.id = ? AND r.id IS NOT ?
                  AND NOT EXISTS (
                      SELECT 1 FROM room_unavailability u WHERE u.room_id = r.id AND u.slot_id = s.id
                  )
@@ -46,7 +67,7 @@ class RoomAgent(ResourceAgent):
                        AND (h.state IN ('PREPARED', 'COMMITTED')
                             OR (h.state = 'HELD' AND julianday(h.expires_at) > julianday('now')))
                  )""",
-            (session_id,),
+            (session_id, excluded_room),
         )
         return [dict(row) for row in rows]
 

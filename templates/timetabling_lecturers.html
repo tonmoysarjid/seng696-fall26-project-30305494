@@ -1,5 +1,5 @@
 {% extends "timetabling_workspace.html" %}
-{% from "availability_times.html" import availability_times %}
+{% from "availability_times.html" import availability_times, weekly_availability_counts %}
 {% set workspace_page = "lecturers" %}
 {% set workspace_title = "Lecturers" %}
 {% set workspace_target = "lecturer-directory" %}
@@ -19,7 +19,7 @@
   <div class="table-scroll">
     <table>
       <thead>
-        <tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Assigned courses</th><th scope="col">Availability</th></tr>
+        <tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Assigned courses</th><th scope="col">Weekly availability</th></tr>
       </thead>
       <tbody>
         {% for lecturer in lecturers %}
@@ -29,7 +29,13 @@
           <td><span class="lecturer-status{% if lecturer.active %} is-active{% endif %}">{{ "Active" if lecturer.active else "Inactive" }}</span></td>
           <td>{{ lecturer.course_count }}</td>
           <td class="lecturer-availability">
-            {{ availability_times(lecturer.available_by_day) }}
+            {{ weekly_availability_counts(lecturer) }}
+            {% if lecturer.available_by_day %}
+            <details>
+              <summary>Show marked slots</summary>
+              {{ availability_times(lecturer.available_by_day) }}
+            </details>
+            {% endif %}
             <a class="lecturer-availability-link" href="/lecturers/availability?id={{ lecturer.id | urlencode }}"
                aria-label="View availability for {{ lecturer.name }}">View weekly slots</a>
           </td>

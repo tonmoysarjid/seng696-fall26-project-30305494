@@ -53,11 +53,12 @@ class CoordinatorAgent(MessageAgent):
 
     async def schedule(
         self, close_room=None, withdraw=None, lecturer_assignment=None, slot_change=None,
-        configuration_change=None, *, availability=None, assign_missing=False, approved_cohorts=(), trigger=None,
+        configuration_change=None, *, availability=None, free_room=None, balance_load=False, assign_missing=False,
+        approved_cohorts=(), trigger=None,
     ):
         async with self.scheduling:
             repairs = (close_room, withdraw, lecturer_assignment, slot_change, configuration_change, availability)
-            action = "repair" if any(option is not None for option in repairs) else "schedule"
+            action = "repair" if balance_load or free_room is not None or any(option is not None for option in repairs) else "schedule"
             self.workflow.update(
                 run_id=str(uuid4()), epoch_id=None, stage="applying", trigger=trigger or "Manual scheduling run", course="",
                 checked=0, total=0, published=0, unresolved=0,
@@ -66,7 +67,8 @@ class CoordinatorAgent(MessageAgent):
             with self.track_activity(action):
                 try:
                     error = await self.run_schedule(
-                        *repairs, assign_missing=assign_missing, approved_cohorts=approved_cohorts,
+                        *repairs, free_room=free_room, balance_load=balance_load,
+                        assign_missing=assign_missing, approved_cohorts=approved_cohorts,
                     )
                 except (Exception, asyncio.CancelledError):
                     self.workflow.update(stage="error", course="", message="Scheduling was interrupted.")
@@ -140,16 +142,33 @@ class CoordinatorAgent(MessageAgent):
 
     async def run_schedule(
         self, close_room, withdraw, lecturer_assignment, slot_change, configuration_change, availability,
-        *, assign_missing, approved_cohorts,
+        *, free_room=None, balance_load=False, assign_missing, approved_cohorts,
     ):
         await self.recover()
         with self.database.transaction(write=False) as db:
             before = published_sessions(db)
+        transfers = {}
+        if balance_load:
+            response = await self.call(RESOURCES[0], "balance_load", {}, timeout=COURSE_REPLY_TIMEOUT)
+            if response.get("error"):
+                return response["error"]
+            transfers = {transfer["session_id"]: transfer for transfer in response["transfers"]}
         if close_room is not None:
             room = self.database.query("SELECT name FROM rooms WHERE id = ?", (close_room,))
             if room:
                 self.workflow["trigger"] = f"{room[0]['name']} closed"
             response = await self.call(RESOURCES[1], "close", {"room_id": close_room})
+            if response.get("error"):
+                return response["error"]
+        released_room_bookings = ()
+        if free_room is not None:
+            response = await self.call(RESOURCES[1], "free_room", {"room_id": free_room})
+            if response.get("error"):
+                return response["error"]
+            released_room_bookings = response["bookings"]
+            self.workflow["trigger"] = f"{response['room']} freed up"
+        if lecturer_assignment is not None:
+            response = await self.call(RESOURCES[0], "validate_assignment", {"lecturer_id": lecturer_assignment[1]})
             if response.get("error"):
                 return response["error"]
         if withdraw is not None:
@@ -163,6 +182,11 @@ class CoordinatorAgent(MessageAgent):
             if response.get("saved") is False:
                 return "AVAILABILITY_UNCHANGED"
         with self.database.transaction() as db:
+            if transfers:
+                db.executemany(
+                    "UPDATE courses SET lecturer_id = ?, version = version + 1 WHERE id = ?",
+                    [(item["lecturer_id"], item["course_id"]) for item in transfers.values()],
+                )
             if configuration_change is not None:
                 error = configuration_change(db)
                 if error:
@@ -180,14 +204,19 @@ class CoordinatorAgent(MessageAgent):
             epoch = db.execute(
                 "INSERT INTO scheduling_epochs (source, completed) VALUES (?, 0)", (self.workflow["trigger"],)
             ).lastrowid
-            affected = self.invalidate_disruptions(db, epoch)
+            session_scope = json.dumps(list(transfers)) if balance_load else None
+            affected = self.invalidate_disruptions(
+                db, epoch, released_room_bookings=released_room_bookings, session_scope=session_scope,
+            )
             sessions = db.execute(
                 """SELECT s.id, c.name FROM sessions s JOIN courses c ON c.id = s.course_id
                    WHERE c.deleted_at IS NULL AND NOT EXISTS (
                        SELECT 1 FROM assignments a WHERE a.session_id = s.id
                          AND a.state IN ('COMMITTED', 'PUBLISHED')
                    )
-                   ORDER BY s.course_id"""
+                   AND (? IS NULL OR s.id IN (SELECT value FROM json_each(?)))
+                   ORDER BY s.course_id""",
+                (session_scope, session_scope),
             ).fetchall()
 
         for transaction_id in affected:
@@ -196,7 +225,7 @@ class CoordinatorAgent(MessageAgent):
             epoch_id=epoch, stage="ranking", total=len(sessions),
             message="The Lecturer and Room agents find options. The Course Agent matches them to cohorts.",
         )
-        rank_options = {"assign_missing": assign_missing, "approved_cohorts": approved_cohorts}
+        rank_options = {"assign_missing": assign_missing, "approved_cohorts": approved_cohorts, "excluded_room": free_room}
         ranked = []
         for session in sessions:
             self.workflow["course"] = session["name"]
@@ -217,6 +246,11 @@ class CoordinatorAgent(MessageAgent):
                 reply = await self.call(
                     COURSE, "rank", {"session_id": session_id, **rank_options}, timeout=COURSE_REPLY_TIMEOUT
                 )
+            if session_id in transfers and reply.get("candidates"):
+                transfer = transfers[session_id]
+                reply["candidates"].sort(key=lambda candidate: (
+                    candidate["slot_id"] != transfer["slot_id"], candidate["room_id"] != transfer["room_id"],
+                ))
             outcome = await self.schedule_session(epoch, session_id, reply)
             self.workflow["checked"] += 1
             if outcome in ("published", "unresolved"):
@@ -460,7 +494,7 @@ class CoordinatorAgent(MessageAgent):
         for row in pending:
             await self.deliver_decision(row["id"])
 
-    def invalidate_disruptions(self, db, epoch):
+    def invalidate_disruptions(self, db, epoch, *, released_room_bookings=(), session_scope=None):
         affected = db.execute(
             """WITH checked AS (
                SELECT a.*, CASE WHEN c.deleted_at IS NOT NULL THEN 'COURSE_REMOVED'
@@ -469,6 +503,7 @@ class CoordinatorAgent(MessageAgent):
                                 WHEN u.id IS NULL THEN 'LECTURER_ACCOUNT_UNAVAILABLE'
                                 WHEN c.cohort_id IS NOT a.cohort_id THEN 'COHORT_REASSIGNED'
                                 WHEN r.operational = 0 THEN 'ROOM_CLOSED'
+                                WHEN a.id IN (SELECT value FROM json_each(?)) THEN 'ROOM_FREED'
                                 WHEN r.capacity < c.enrolment THEN 'ROOM_CAPACITY'
                                 WHEN EXISTS (
                                     SELECT equipment_name FROM course_equipment WHERE course_id = c.id
@@ -483,8 +518,10 @@ class CoordinatorAgent(MessageAgent):
                LEFT JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER' AND u.active = 1
                LEFT JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
                WHERE a.state IN ('COMMITTED', 'PUBLISHED')
+                 AND (? IS NULL OR a.session_id IN (SELECT value FROM json_each(?)))
                )
-               SELECT * FROM checked WHERE reason IS NOT NULL"""
+               SELECT * FROM checked WHERE reason IS NOT NULL""",
+            (json.dumps(released_room_bookings), session_scope, session_scope),
         ).fetchall()
         for assignment in affected:
             transaction_id = assignment["transaction_id"]

@@ -83,7 +83,9 @@ class CourseAgent(MessageAgent):
             self.consult("lecturer@localhost", "lecturer_options", {
                 "session_id": session_id, "assign_missing": assign_missing,
             }),
-            self.consult("room@localhost", "room_options", {"session_id": session_id}),
+            self.consult("room@localhost", "room_options", {
+                "session_id": session_id, "excluded_room": data.get("excluded_room"),
+            }),
         )
         error = lecturers.get("error") or rooms.get("error")
         if error:

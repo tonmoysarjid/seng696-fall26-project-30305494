@@ -7,7 +7,7 @@ import bcrypt
 from services.database import DatabaseService
 
 SESSION_SECONDS = 8 * 60 * 60
-CREATABLE_ROLES = {"ADMIN": "Admin", "LECTURER": "Lecturer", "STUDENT": "Student"}
+CREATABLE_ROLES = {"ADMIN": "Admin", "LECTURER": "Lecturer"}
 ADMIN_MANAGED_ROLES = ("LECTURER", "STUDENT")
 # A bcrypt hash of a dummy value keeps unknown-account checks on the same path.
 DUMMY_PASSWORD_HASH = b"$2b$12$1LluGZOB5oqT6GW5j/GpDOmT8oqUDUAqGJeAIsenJs6Cg81pDcfzi"
@@ -69,7 +69,7 @@ class AuthService:
     def create_user(self, username: str, password: str, role: str, full_name: str = "") -> str | None:
         """Create an account or return a form validation message."""
         if role not in CREATABLE_ROLES:
-            return "Choose Admin, Lecturer, or Student."
+            return "Choose Admin or Lecturer."
         if not username or len(username) > 254:
             return "Enter a username or email of up to 254 characters."
         full_name = full_name.strip()

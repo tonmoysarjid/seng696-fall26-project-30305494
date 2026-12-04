@@ -21,6 +21,7 @@
     {% endif %}
     {% if workspace_manager %}
     <a href="{{ '/dashboard' if workspace_page else '' }}#scheduling"{% if not workspace_page %} data-panel-link{% endif %}>Scheduling</a>
+    <a href="{{ '/dashboard' if workspace_page else '' }}#repairs"{% if not workspace_page %} data-panel-link{% endif %}>Timetable repairs</a>
     <a href="{{ '/dashboard' if workspace_page else '' }}#unresolved"{% if not workspace_page %} data-panel-link{% endif %}>Unresolved courses</a>
     <a href="{{ '/dashboard' if workspace_page else '' }}#activity"{% if not workspace_page %} data-panel-link{% endif %}>Agent activity</a>
     <a href="/lecturers/availability"{% if workspace_page == "lecturer-availability" %} aria-current="page"{% endif %}>Lecturer availability</a>

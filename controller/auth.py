@@ -27,7 +27,7 @@ class AuthController:
         }
         availability_route = request.path == "/availability"
         superadmin_route = spade_route or request.path in {"/agents", "/agents/", "/agents/activity"}
-        if request.path in {"/dashboard", "/dashboard/agents", "/account/password"} or superadmin_route or users_route or configuration_route or availability_route:
+        if request.path in {"/dashboard", "/dashboard/agents", "/dashboard/activity", "/account/password"} or superadmin_route or users_route or configuration_route or availability_route:
             token = request.cookies.get(SESSION_COOKIE)
             user = await asyncio.to_thread(self.auth.session_user, token) if token else None
             if user is None:

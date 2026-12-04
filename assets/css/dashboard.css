@@ -14,6 +14,7 @@
 }
 
 .workspace-sidebar {
+  --link-focus: #a4e4d7;
   position: sticky;
   top: 0;
   display: flex;
@@ -45,6 +46,7 @@
   border-radius: .45rem;
   color: #deebf3;
   font-size: .875rem;
+  font-weight: 550;
   text-decoration: none;
 }
 
@@ -53,6 +55,7 @@
 .workspace-column { min-width: 0; }
 
 .workspace-topbar {
+  --link-focus: #a4e4d7;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -77,7 +80,7 @@
 }
 
 .workspace-location { display: grid; gap: .1rem; }
-.workspace-location a { width: fit-content; color: #c9f2e9; font-size: .8rem; text-underline-offset: .18em; }
+.workspace-location a { width: fit-content; --link-color: #c9f2e9; --link-hover: #fff; font-size: .8rem; }
 .workspace-location strong { font-size: clamp(1.15rem, 2.1vw, 1.55rem); line-height: 1.2; }
 .workspace-account { gap: .65rem 1rem; overflow-wrap: anywhere; }
 .workspace-identity { display: flex; align-items: center; gap: .65rem; font-size: .875rem; }
@@ -364,6 +367,20 @@
   text-decoration: none;
 }
 .workspace-primary-link:hover { background: #105749; }
+.dashboard-overview-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.25rem;
+}
+.dashboard-scheduling-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  font-size: .875rem;
+}
+.dashboard-scheduling-link span { flex-shrink: 0; }
 .workspace-user-list td,
 .workspace-user-list th { overflow-wrap: anywhere; }
 .lecturer-status { display: inline-block; padding: .15rem .5rem; border-radius: .4rem; background: #edf2f5; color: #415567; font-size: .85rem; }
@@ -372,6 +389,56 @@
 .lecturer-availability-link { display: inline-block; margin-top: .45rem; }
 .availability-times { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
 .availability-times strong { color: #17564d; }
+.availability-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: end;
+  gap: .75rem;
+  padding: .9rem;
+  border: 1px solid #cfdce5;
+  border-radius: .65rem;
+  background: #f4f7f9;
+}
+.availability-filters :is(input, select) { width: 100%; margin: 0; background: #fff; }
+.availability-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.availability-people > li { padding: .9rem; border: 1px solid #cfdce5; border-radius: .65rem; overflow-wrap: anywhere; }
+.availability-person-heading { display: flex; flex-wrap: wrap; gap: .35rem .65rem; align-items: center; }
+.availability-person-heading h2 { margin: 0; font-size: 1rem; }
+.availability-count-help { color: #405466; font-size: .875rem; }
+.weekly-availability-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: .55rem 0;
+}
+.weekly-availability-counts > div {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: .05rem;
+  padding: .35rem .5rem;
+  border-radius: .4rem;
+  background: #edf2f5;
+  color: #33485c;
+}
+.weekly-availability-counts dt { font-size: .72rem; }
+.weekly-availability-counts dd { margin: 0; font-size: 1rem; font-weight: 700; }
+.weekly-availability-counts .availability-count-free { background: #e2f2ed; color: #17564d; }
+.weekly-availability-counts .availability-count-booked { background: #edf4fb; color: #244b6c; }
+.availability-people details { margin-bottom: .45rem; }
+.availability-people summary { cursor: pointer; font-weight: 600; }
+.availability-people .availability-times { margin-top: .35rem; font-size: .875rem; }
+.availability-totals { display: flex; flex-wrap: wrap; gap: .45rem; padding: 0; list-style: none; }
+.availability-totals li { padding: .25rem .6rem; border-radius: .4rem; background: #edf2f5; font-size: .875rem; }
+.availability-totals .is-available { background: #e2f2ed; color: #17564d; }
+.availability-totals .is-booked { background: #edf4fb; color: #244b6c; }
 .availability-week {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -397,6 +464,7 @@
 .availability-slot:has(input:checked) { border-color: #8abaaf; background: #e2f2ed; color: #17564d; }
 .availability-day h2 { margin: .3rem .25rem .55rem; font-size: .875rem; }
 .availability-slot-list { list-style: none; padding: 0; margin: 0; }
+.availability-slot-list .availability-slot { cursor: default; }
 .availability-slot.is-available { border-color: #8abaaf; background: #e2f2ed; color: #17564d; }
 .availability-slot.is-booked { border-color: #a6bdd1; background: #edf4fb; color: #244b6c; }
 .availability-slot small { display: block; color: #4c6273; }
@@ -492,7 +560,7 @@
 .scheduling-metrics div { padding: .45rem .8rem; border: 1px solid #6c9199; border-radius: .55rem; }
 .scheduling-metrics dt { color: #dcebee; font-size: .8rem; }
 .scheduling-metrics dd { margin: 0; font-size: 1.3rem; font-weight: 700; }
-.scheduling-metrics a { color: inherit; text-underline-offset: .2em; }
+.scheduling-metrics a { --link-color: #def3ef; --link-hover: #fff; --link-focus: #a4e4d7; }
 
 .scheduling-main { display: grid; align-items: start; gap: 1rem; }
 .scheduling-card {
@@ -557,6 +625,18 @@
 .scheduling-flow[data-stage="error"] .scheduling-action-summary { color: #873a23; }
 .scheduling-run-details { margin-top: .75rem; }
 .scheduling-flow summary { cursor: pointer; font-weight: 600; }
+.scheduling-answers > details > summary {
+  padding-block: .15rem;
+  color: #19283b;
+  font-weight: 700;
+}
+.scheduling-answers > details > summary::marker { color: #13695c; }
+.scheduling-answers > .scheduling-review > summary::marker { color: #946024; }
+.scheduling-answers > details > summary:focus-visible {
+  outline: 2px solid #258574;
+  outline-offset: 3px;
+  border-radius: .2rem;
+}
 .scheduling-change-list, .scheduling-decision-list { list-style: none; padding: 0; margin: .5rem 0 0; }
 .scheduling-change-list > li, .scheduling-decision-list > li { padding: .65rem 0; border-top: 1px solid #dbe6e7; }
 .scheduling-change-list span { display: block; font-size: .85rem; overflow-wrap: anywhere; }
@@ -607,7 +687,103 @@
   gap: .35rem .8rem;
   margin-bottom: .75rem;
 }
-.scheduling-section-heading a { font-size: .875rem; text-underline-offset: .18em; }
+.scheduling-section-heading a {
+  display: inline-flex;
+  align-items: center;
+  padding: .28rem .65rem;
+  border: 1px solid #bdd8d1;
+  border-radius: .45rem;
+  background: #f2f9f7;
+  font-size: .875rem;
+  text-decoration: none;
+}
+.scheduling-section-heading a:hover { border-color: #86b8ad; background: #e3f3ee; }
+.scheduling-section-heading a:focus-visible { border-radius: .45rem; }
+.dashboard-activity-header,
+.dashboard-activity-controls,
+.dashboard-activity-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+}
+.dashboard-activity-header { justify-content: space-between; }
+.dashboard-activity-header h2, .dashboard-activity-header p { margin: 0; }
+.dashboard-activity-header p, [data-activity-count] { color: #4c6273; font-size: .875rem; }
+.dashboard-activity-controls[hidden], .dashboard-activity-filters[hidden], .dashboard-event[hidden] { display: none; }
+.dashboard-activity-controls button {
+  padding: .3rem .65rem;
+  background: #f2f9f7;
+  border-color: #b9d4ce;
+  color: #17564d;
+  font-size: .875rem;
+}
+.dashboard-activity-controls button:hover { background: #e3f3ee; }
+.dashboard-activity-state {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  color: #17564d;
+  font-size: .8rem;
+  font-weight: 650;
+}
+.dashboard-activity-state::before {
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+.dashboard-activity-controls:has([aria-pressed="true"]) .dashboard-activity-state { color: #596c78; }
+.dashboard-activity-filters {
+  align-items: end;
+  margin: 1rem 0;
+  padding: .7rem .85rem;
+  border: 1px solid #dce4eb;
+  border-radius: .6rem;
+  background: #f4f7f9;
+}
+.dashboard-activity-filters > div { flex: 1 1 12rem; }
+.dashboard-activity-filters select { width: 100%; margin: 0; background: #fff; }
+.dashboard-activity-filters p { margin: 0; padding-bottom: .6rem; }
+.dashboard-event-feed {
+  display: grid;
+  gap: .55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dashboard-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .65rem;
+  align-items: start;
+  padding: .7rem;
+  border: 1px solid #dce4eb;
+  border-inline-start: 3px solid var(--agent-ink, #59747c);
+  border-radius: .6rem;
+  background: #fff;
+}
+.dashboard-event .agent-portrait {
+  width: 2.65rem;
+  height: 2.65rem;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.dashboard-event .agent-robot { scale: .42; }
+.dashboard-event h3, .dashboard-event p { margin: 0; overflow-wrap: anywhere; }
+.dashboard-event h3 { font-size: .95rem; }
+.dashboard-event-meta { display: flex; flex-wrap: wrap; gap: .2rem .65rem; color: #4c6273; font-size: .8rem; }
+.dashboard-event-meta strong { color: var(--agent-ink, #243f50); }
+.dashboard-event .dashboard-event-reason { margin-top: .35rem; font-size: .85rem; }
+.dashboard-event[data-kind="repair"] .dashboard-event-reason { color: #8a451e; }
+.dashboard-event time { color: #4c6273; white-space: nowrap; font-size: .75rem; }
+@media (max-width: 37rem) {
+  .dashboard-event { grid-template-columns: auto minmax(0, 1fr); }
+  .dashboard-event time { grid-column: 2; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-event.has-new-activity { animation: agent-monitor-event-highlight 1.25s ease-out; }
+}
 .scheduling-workflow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .65rem; }
 .workflow-agent {
   --agent-sway-distance: .15rem;
@@ -632,8 +808,23 @@
 .workflow-agent h4 { font-size: .9rem; }
 .workflow-agent p { margin: 0; }
 .workflow-agent .agent-status { color: var(--agent-ink); font-size: .78rem; }
+.workflow-agent[data-state="ready"] .agent-status { color: #17665a; }
+.workflow-agent[data-state="stopped"] .agent-status { color: #5c6873; }
 .workflow-agent[data-state="stopped"] .agent-portrait { filter: grayscale(1); }
 .workflow-agent[data-state="working"], .workflow-agent.has-new-activity { box-shadow: 0 0 0 2px var(--agent-ink); }
+.workflow-agent[data-state="working"] { background: #f0f8f5; }
+.workflow-agent[data-state="working"] .agent-status::before { color: var(--agent-ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .workflow-agent[data-state="ready"] .agent-face i { animation: agent-blink 6s ease-in-out infinite; }
+  .workflow-agent[data-state="ready"].agent-a2 .agent-face i { animation-delay: -1.5s; }
+  .workflow-agent[data-state="ready"].agent-a3 .agent-face i { animation-delay: -3s; }
+  .workflow-agent[data-state="ready"].agent-a4 .agent-face i { animation-delay: -4.5s; }
+  .workflow-agent[data-state="working"] .agent-status::before { animation: workflow-agent-pulse 2.4s ease-out infinite; }
+}
+@keyframes workflow-agent-pulse {
+  0% { box-shadow: 0 0 0 0 currentColor; }
+  65%, 100% { box-shadow: 0 0 0 .24rem transparent; }
+}
 .workflow-agent .workflow-latest { margin-top: .55rem; font-size: .825rem; font-weight: 650; }
 .workflow-detail, .workflow-agent time { color: #4c6273; font-size: .78rem; }
 
@@ -643,6 +834,50 @@
 .scheduling-repair-grid label { font-size: .875rem; }
 .scheduling-repair-grid button { margin-top: auto; border-color: #8ab2ac; background: #eff8f5; color: #17564d; }
 .scheduling-repair-grid button:hover:not(:disabled) { background: #daeee8; }
+.scheduling-room-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; }
+.scheduling-header a { --link-color: #d9f3ee; --link-hover: #fff; --link-focus: #a4e4d7; }
+.repair-panel .scheduling-section-heading h2 { margin: 0; }
+.repair-panel #scheduling-repair-status { margin: 0 0 1rem; }
+.repair-panel .scheduling-card { background: #f8fafb; }
+.repair-panel .scheduling-card:focus-within { border-color: #8abaaf; background: #fff; }
+.repair-panel .scheduling-card select { width: 100%; }
+.repair-panel .scheduling-card p { margin: .75rem 0; color: #405466; font-size: .875rem; }
+.repair-card-heading { display: flex; align-items: center; gap: .65rem; }
+.repair-card-heading .agent-portrait { width: 3.5rem; height: 3.5rem; flex: 0 0 auto; }
+.repair-card-heading .agent-robot { scale: .58; }
+.repair-card-heading h3 { font-size: 1rem; }
+.repair-agent-name { color: var(--agent-ink); font-size: .8rem; font-weight: 650; }
+.repair-review {
+  margin-top: 1rem;
+  padding: .85rem 1rem;
+  border: 1px solid #cdded8;
+  border-inline-start: 3px solid #258574;
+  border-radius: .65rem;
+  background: #f3f9f6;
+}
+.repair-review.has-unresolved { border-color: #ead6b6; border-inline-start-color: #a26628; background: #fff7e9; }
+.repair-review-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1rem; }
+.repair-review-heading h3 { margin: 0; font-size: 1rem; }
+.repair-review-heading p { margin: .15rem 0 0; color: #4c6273; font-size: .875rem; }
+.repair-review-link { display: inline-flex; gap: .45rem; background: #fff; font-size: .875rem; }
+.repair-review-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .55rem;
+  margin: .7rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.repair-review-list li {
+  display: grid;
+  gap: .15rem;
+  padding: .6rem .7rem;
+  border: 1px solid #ead6b6;
+  border-radius: .5rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.repair-review-issue { color: #5b5043; font-size: .8rem; }
 
 @container scheduling (min-width: 55rem) {
   .scheduling-main { grid-template-columns: minmax(16rem, .85fr) minmax(0, 1.5fr); }
@@ -689,8 +924,30 @@
 .course-delete-agents .agent-robot { transform: scale(.68); }
 .course-delete-agents strong, .course-delete-agents small { display: block; font-size: .8rem; }
 .course-delete-agents small { margin-top: .15rem; color: #405466; }
+.scheduling-dialog-agents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .55rem;
+  margin: .85rem 0;
+  padding: 0;
+  list-style: none;
+}
+.scheduling-dialog-agents[hidden],
+.scheduling-dialog-agents li[hidden] { display: none; }
+.scheduling-dialog-agents li {
+  padding: .45rem;
+  border: 1px solid #d5e0e5;
+  border-radius: .55rem;
+}
+.scheduling-dialog-agents li.is-running { border-color: #74a99c; background: #eff8f5; }
+.scheduling-dialog-agents li[data-starting] { border-style: dashed; background: #f5f9fb; }
+.scheduling-dialog-agents li[data-participated] { background: #f0f7f4; }
+.scheduling-dialog-agents .agent-portrait { height: 4.65rem; margin-bottom: .4rem; }
+.scheduling-dialog-agents strong, .scheduling-dialog-agents small { display: block; font-size: .8rem; }
+.scheduling-dialog-agents small { color: #405466; overflow-wrap: anywhere; }
 .course-agent-track { display: none; height: .375rem; overflow: hidden; border-radius: 1rem; background: #dceae6; }
 .course-agent-dialog[data-working] .course-agent-track { display: block; }
+.course-agent-dialog[data-finished] .course-agent-track { display: block; }
 .course-agent-track::before {
   display: block;
   width: 85%;
@@ -702,8 +959,16 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .course-agent-track::before { animation: course-agent-progress 2.8s ease-out both; }
+  #scheduling-agent-dialog[data-working] .course-agent-track::before {
+    width: 45%;
+    animation: scheduling-progress-sweep 3.2s ease-in-out infinite alternate;
+  }
+  .scheduling-dialog-agents li.is-running { animation: scheduling-agent-enter .2s ease-out; }
 }
+.course-agent-dialog[data-finished] .course-agent-track::before { width: 100%; animation: none; }
 @keyframes course-agent-progress { from { transform: scaleX(.08); } to { transform: scaleX(1); } }
+@keyframes scheduling-progress-sweep { to { transform: translateX(122%); } }
+@keyframes scheduling-agent-enter { from { opacity: .5; transform: translateY(.15rem); } }
 .course-agent-dialog-actions button[hidden] { display: none; }
 .course-removal-result {
   margin-bottom: 1rem;
@@ -812,6 +1077,7 @@
 .timetable-class strong { line-height: 1.3; }
 .timetable-class span { color: #365768; }
 .timetable-class-location { font-weight: 650; }
+.timetable-class-capacity { font-size: .75rem; }
 
 
 #timetable .timetable-filters {

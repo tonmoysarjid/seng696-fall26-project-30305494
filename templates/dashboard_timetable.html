@@ -60,6 +60,7 @@
             <strong>{{ row.course }}</strong>
             <span>{{ row.lecturer }}</span>
             <span class="timetable-class-location">{{ row.room }} · {{ row.cohort }}</span>
+            <span class="timetable-class-capacity">{{ row.enrolment }} enrolled · {{ row.room_capacity }} seats</span>
           </article>
           {% endfor %}
         </td>
@@ -71,10 +72,10 @@
   </div>
   <div class="table-scroll" data-timetable-layout="list" hidden>
     <table>
-      <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Cohort</th><th>Lecturer</th><th>Room</th></tr></thead>
+      <thead><tr><th>Day</th><th>Time</th><th>Course</th><th>Cohort</th><th>Lecturer</th><th>Room</th><th>Enrolment / seats</th></tr></thead>
       <tbody>
         {% for row in timetable %}
-        <tr><td>{{ row.day }}</td><td>{{ row.time }}</td><td>{{ row.course }}</td><td>{{ row.cohort }}</td><td>{{ row.lecturer }}</td><td>{{ row.room }}</td></tr>
+        <tr><td>{{ row.day }}</td><td>{{ row.time }}</td><td>{{ row.course }}</td><td>{{ row.cohort }}</td><td>{{ row.lecturer }}</td><td>{{ row.room }}</td><td>{{ row.enrolment }} / {{ row.room_capacity }}</td></tr>
         {% endfor %}
       </tbody>
     </table>

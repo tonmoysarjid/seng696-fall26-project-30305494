@@ -13,6 +13,8 @@ SCHEDULING_ISSUES = {
     "LECTURER_BUSY": "The proposed lecturer already has a class in that slot.",
     "LECTURER_UNAVAILABLE": "The proposed lecturer is unavailable in that slot.",
     "NO_FEASIBLE_CANDIDATE": "No combination of lecturer, cohort, room and time met the course requirements.",
+    "NO_ROOM_WITH_CAPACITY": "No open room has enough seats for this course’s enrolment.",
+    "NO_ALTERNATIVE_ROOM_WITH_CAPACITY": "No other open room has enough seats for this course’s enrolment.",
     "REPLY_TIMEOUT": "An agent did not respond in time.",
     "ROOM_BUSY": "The proposed room is already booked in that slot.",
     "ROOM_CAPACITY": "The proposed room is too small for the course enrolment.",
@@ -38,6 +40,33 @@ class DashboardController:
             data["workflow"] = dict(self.coordinator.workflow)
         return data
 
+    async def activity(self, request):
+        if request["signed_in_user"]["role"] not in MANAGERS:
+            raise web.HTTPForbidden()
+        return {"activity_events": self.activity_events(self.timetable.agent_activity())}
+
+    def activity_events(self, rows):
+        events = []
+        for entry in rows:
+            event = entry["event"]
+            reason = entry["reason"]
+            if event in {"ABORT", "INVALIDATED", "CANCEL"} or (
+                reason and event in {"PROPOSE", "HOLD", "PREPARE", "DECISION"}
+            ):
+                kind = "repair"
+            elif event in {"COMMIT", "PUBLISHED", "LECTURER_ASSIGNED", "COHORT_ASSIGNED"}:
+                kind = "outcome"
+            else:
+                kind = "check"
+            if reason and event not in {"LECTURER_ASSIGNED", "COHORT_ASSIGNED"} and reason.isupper() and "_" in reason:
+                reason = SCHEDULING_ISSUES.get(reason, reason.replace("_", " ").capitalize())
+            events.append({
+                **entry, "reason": reason, "kind": kind,
+                "label": self.agent_directory.event_label(entry),
+                "agent": self.agent_directory.names.get(entry["actor"], entry["actor"]),
+            })
+        return events
+
     async def update(self, request):
         if request["signed_in_user"]["role"] not in MANAGERS:
             raise web.HTTPForbidden()
@@ -52,8 +81,8 @@ class DashboardController:
                 error = await self.coordinator.auto_schedule("Sample timetable loaded")
         elif action == "retry":
             error = await self.coordinator.auto_schedule("Scheduling retried")
-        elif action == "auto_assign_lecturers":
-            error = await self.coordinator.auto_schedule("Lecturer load balancing requested")
+        elif action == "redistribute_lecturers":
+            error = await self.coordinator.schedule(balance_load=True, trigger="Lecturer workloads rebalanced")
         elif action in ("schedule", "save_automation"):
             approved_cohorts = form.getall("approved_cohorts", [])
             if any(not isinstance(cohort, str) or not cohort for cohort in approved_cohorts):
@@ -69,8 +98,9 @@ class DashboardController:
                 "Lecturer assignment changed",
                 lecturer_assignment=(form["course_id"], form["lecturer_id"])
             )
-        elif action == "close_room" and isinstance(form.get("room_id"), str) and form["room_id"]:
-            error = await self.coordinator.auto_schedule("Room closed", close_room=form["room_id"])
+        elif action in ("close_room", "free_room") and isinstance(form.get("room_id"), str) and form["room_id"]:
+            trigger = "Room closed" if action == "close_room" else "Room freed up"
+            error = await self.coordinator.auto_schedule(trigger, **{action: form["room_id"]})
         elif action == "withdraw" and all(isinstance(form.get(key), str) and form[key] for key in ("lecturer_id", "slot_id")):
             error = await self.coordinator.auto_schedule(
                 "Lecturer availability changed",
@@ -84,7 +114,8 @@ class DashboardController:
             return self.context(request, error="Choose a scheduling action.")
         if error:
             return self.context(request, error=error.replace("_", " ").capitalize() if error.isupper() else error)
-        return web.HTTPSeeOther("/dashboard#scheduling")
+        panel = "repairs" if action in ("close_room", "free_room", "withdraw", "assign_lecturer") else "scheduling"
+        return web.HTTPSeeOther(f"/dashboard#{panel}")
 
     def context(self, request, error=None):
         user = request["signed_in_user"]
@@ -97,6 +128,7 @@ class DashboardController:
         if manager:
             context["workflow"] = workflow
             context["automation_cohorts"] = self.coordinator.automation_cohorts()
+            context["activity_events"] = self.activity_events(context["trace"])
         for course in context.get("unresolved", []):
             course["cohort_options"] = [
                 cohort for cohort in context["scheduling_cohorts"]

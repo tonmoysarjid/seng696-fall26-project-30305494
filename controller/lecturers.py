@@ -17,9 +17,23 @@ class LecturersController:
     async def managed_availability_page(self, request):
         lecturer = self.managed_lecturer(request)
         if lecturer is None:
+            lecturers = self.lecturers.list_lecturers()
+            slots = self.lecturers.enabled_slots()
+            search = request.query.get("q", "").strip()
+            requested_slot = request.query.get("slot", "")
+            slot = next((item for item in slots if item["id"] == requested_slot), None)
             return {
                 "managed": True,
-                "lecturers": self.lecturers.list_lecturers(),
+                "has_lecturers": bool(lecturers),
+                "lecturers": [
+                    person for person in lecturers
+                    if (search.casefold() in person["name"].casefold() or search.casefold() in person["email"].casefold())
+                    and (slot is None or slot["id"] in person["free_slot_ids"])
+                ],
+                "availability_search": search,
+                "availability_slots": slots,
+                "selected_slot": slot,
+                "slot_not_found": bool(requested_slot and slot is None),
                 "lecturer_not_found": bool(request.query.get("id")),
             }
         return self.availability_context(request, lecturer, managed=True)
@@ -39,9 +53,14 @@ class LecturersController:
         path = "/lecturers/availability" if managed else "/availability"
         query = {"id": lecturer["id"]} if managed else {}
         slots_by_day = self.lecturers.availability(lecturer["id"])
+        slots = [slot for day in slots_by_day.values() for slot in day]
         return {
             "slots_by_day": slots_by_day,
-            "has_available_slots": any(slot["allowed"] for slots in slots_by_day.values() for slot in slots),
+            "free_count": sum(1 for slot in slots if lecturer["active"] and slot["allowed"] and not slot["has_class"]),
+            "booked_count": sum(slot["has_class"] for slot in slots),
+            "unavailable_count": sum(
+                1 for slot in slots if not slot["has_class"] and (not lecturer["active"] or not slot["allowed"])
+            ),
             "managed": managed,
             "lecturer": lecturer,
             "availability_url": f"{path}?{urlencode(query)}" if query else path,

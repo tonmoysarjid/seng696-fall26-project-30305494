@@ -1,0 +1,17 @@
+<ol class="dashboard-event-feed" data-activity-feed data-latest-event="{{ activity_events[0].sequence if activity_events else 0 }}">
+  {% for entry in activity_events %}
+  <li class="dashboard-event agent-{{ entry.actor | lower }}" data-activity-event="{{ entry.sequence }}" data-actor="{{ entry.actor }}" data-kind="{{ entry.kind }}">
+    {% include "agent_portrait.html" %}
+    <div class="dashboard-event-copy">
+      <h3>{{ entry.label }}</h3>
+      <p class="dashboard-event-meta">
+        <strong>{{ entry.agent }}</strong>
+        {% if entry.course %}<span>{{ entry.course }}</span>{% endif %}
+        {% if entry.epoch_id %}<span>Run {{ entry.epoch_id }}{% if entry.round %}, proposal {{ entry.round }}{% endif %}</span>{% endif %}
+      </p>
+      {% if entry.reason %}<p class="dashboard-event-reason">{{ entry.reason }}</p>{% endif %}
+    </div>
+    <time datetime="{{ entry.timestamp }}">{{ entry.local_time }}</time>
+  </li>
+  {% endfor %}
+</ol>

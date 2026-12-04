@@ -9,3 +9,11 @@
   <span>No available times</span>
   {% endif %}
 {% endmacro %}
+
+{% macro weekly_availability_counts(lecturer) %}
+  <dl class="weekly-availability-counts" aria-label="Weekly slot counts">
+    <div class="availability-count-free"><dt>Free</dt><dd>{{ lecturer.free_slot_ids | length }}</dd></div>
+    <div class="availability-count-booked"><dt>Booked</dt><dd>{{ lecturer.booked_count }}</dd></div>
+    <div><dt>Marked available</dt><dd>{{ lecturer.available_count }}</dd></div>
+  </dl>
+{% endmacro %}

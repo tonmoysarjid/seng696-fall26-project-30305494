@@ -3,9 +3,15 @@
 {% block workspace_content %}
 {% if error %}<p class="error workspace-error" role="alert">{{ error }}</p>{% endif %}
 <section id="overview" data-dashboard-panel tabindex="-1" aria-labelledby="overview-heading">
-<header class="workspace-heading">
+<header class="workspace-heading{% if manager %} dashboard-overview-heading{% endif %}">
   <h1 id="overview-heading">Dashboard</h1>
-  <p>{% if manager %}<a href="#scheduling">Review the latest scheduling run and pending decisions</a>{% else %}Browse published classes by cohort.{% endif %}</p>
+  {% if manager %}
+  <a class="workspace-primary-link dashboard-scheduling-link" href="#scheduling">
+    Review scheduling results and decisions <span aria-hidden="true">→</span>
+  </a>
+  {% else %}
+  <p>Browse published classes by cohort.</p>
+  {% endif %}
 </header>
 
 <dl class="workspace-metrics" aria-label="Timetable summary">
@@ -48,40 +54,62 @@
 </section>
 
 {% include "dashboard_scheduling.html" %}
+{% include "dashboard_repairs.html" %}
+{% if manager %}
+<dialog id="scheduling-agent-dialog" class="course-agent-dialog" aria-labelledby="scheduling-dialog-title">
+  <header class="course-agent-dialog-header agent-a4">
+    {% include "agent_portrait.html" %}
+    <h2 id="scheduling-dialog-title">Scheduling agents at work</h2>
+  </header>
+  <p class="course-agent-progress" data-scheduling-dialog-status role="status"></p>
+  <ul class="scheduling-dialog-agents" aria-label="Agent tasks for this run" hidden>
+    {% for agent in agent_overview %}
+    <li class="agent-{{ agent.id | lower }}" data-splash-agent="{{ agent.id }}" hidden>
+      {% include "agent_portrait.html" %}
+      <strong>{{ agent.name }}</strong>
+      <small data-splash-status></small>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="course-agent-track" aria-hidden="true"></div>
+</dialog>
+{% endif %}
 {% include "dashboard_timetable.html" %}
 {% include "dashboard_unresolved.html" %}
 
 {% if manager %}
 <section id="activity" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="trace-heading">
-  <h2 id="trace-heading">Recent agent activity</h2>
-  {% if trace %}
-  <div class="table-scroll">
-    <table>
-      <thead><tr><th>Time (MDT)</th><th>Agent</th><th>Course</th><th>Round</th><th>Event</th><th>Reason</th></tr></thead>
-      <tbody>
-        {% for entry in trace %}
-        <tr>
-          <td><time datetime="{{ entry.timestamp }}">{{ entry.local_time }}</time></td>
-          <td>
-            {% if entry.actor in agent_names %}
-            <span class="trace-agent agent-{{ entry.actor | lower }}">
-              {% include "agent_portrait.html" %}
-              <span>{{ agent_names[entry.actor] }}</span>
-            </span>
-            {% else %}
-            {{ entry.actor }}
-            {% endif %}
-          </td>
-          <td>{{ entry.course or "—" }}</td>
-          <td>{{ entry.round or "—" }}</td><td>{{ entry.event }}</td><td>{{ entry.reason or "—" }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <header class="dashboard-activity-header">
+    <div>
+      <h2 id="trace-heading">Agent activity</h2>
+      <p>Latest 20 scheduling events, newest first</p>
+    </div>
+    <div class="dashboard-activity-controls" data-activity-controls hidden>
+      <span class="dashboard-activity-state" data-activity-status role="status">Live updates</span>
+      <button type="button" data-activity-pause aria-pressed="false">Pause</button>
+    </div>
+  </header>
+  <div class="dashboard-activity-filters" data-activity-filters hidden>
+    <div>
+      <label for="activity-agent">Agent</label>
+      <select id="activity-agent">
+        <option value="">All agents</option>
+        {% for id, name in agent_names.items() %}<option value="{{ id }}">{{ name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="activity-kind">Event type</label>
+      <select id="activity-kind">
+        <option value="">All events</option>
+        <option value="outcome">Assignments and publication</option>
+        <option value="repair">Rejections and repairs</option>
+        <option value="check">Proposals and reservation checks</option>
+      </select>
+    </div>
+    <p data-activity-count role="status"></p>
   </div>
-  {% else %}
-  <p>Agent activity will appear after a scheduling run.</p>
-  {% endif %}
+  {% include "dashboard_activity_feed.html" %}
+  <p data-activity-empty{% if activity_events %} hidden{% endif %}>Agent activity will appear after a scheduling run.</p>
 </section>
 {% endif %}
 {% endblock %}

@@ -6,7 +6,7 @@ from services.time_slots import DAYS, format_slot_time
 
 MDT = timezone(timedelta(hours=-6), "MDT")
 ACTIVITY_SQL = """
-SELECT e.rowid AS sequence, e.actor, e.event, e.reason, e.timestamp, c.name AS course, t.round
+SELECT e.rowid AS sequence, e.actor, e.event, e.reason, e.timestamp, c.name AS course, t.round, t.epoch_id
 FROM audit_events e LEFT JOIN scheduling_transactions t ON t.id = e.transaction_id
 LEFT JOIN sessions s ON s.id = t.session_id LEFT JOIN courses c ON c.id = s.course_id
 WHERE (? IS NULL OR e.actor = ?)
@@ -23,7 +23,7 @@ def published_sessions(db):
     return {
         row["session_id"]: dict(row)
         for row in db.execute(
-            """SELECT a.session_id, c.name AS course, r.name AS room, l.name AS lecturer, g.name AS cohort,
+            """SELECT a.session_id, c.name AS course, r.name AS room, l.name AS lecturer, a.lecturer_id, g.name AS cohort,
                       s.weekday, s.start_minute, s.end_minute
                FROM assignments a JOIN sessions se ON se.id = a.session_id
                JOIN courses c ON c.id = se.course_id JOIN lecturers l ON l.id = a.lecturer_id
@@ -101,6 +101,7 @@ class TimetableService:
             term = current_term(db)
             timetable = db.execute(
                 """SELECT c.name AS course, l.name AS lecturer, r.name AS room, g.name AS cohort,
+                          c.enrolment, r.capacity AS room_capacity,
                           s.weekday, s.start_minute, s.end_minute
                    FROM assignments a JOIN sessions se ON se.id = a.session_id
                    JOIN courses c ON c.id = se.course_id JOIN lecturers l ON l.id = a.lecturer_id
@@ -109,6 +110,7 @@ class TimetableService:
                    JOIN slots s ON s.id = a.slot_id
                    JOIN lecturer_availability la ON la.lecturer_id = a.lecturer_id AND la.slot_id = a.slot_id
                    WHERE a.state = 'PUBLISHED' AND r.operational = 1 AND s.enabled = 1
+                     AND r.capacity >= c.enrolment
                      AND a.lecturer_id = c.lecturer_id AND a.cohort_id = c.cohort_id
                      AND (? = '' OR a.cohort_id = ?)
                      AND la.allowed = 1
@@ -175,6 +177,12 @@ class TimetableService:
                 ).fetchall()
                 context.update(
                     timetable_changes=changes,
+                    lecturer_transfers=sum(
+                        1 for change in changes or ()
+                        if change["before"] and change["after"]
+                        and change["before"].get("lecturer_id", change["before"]["lecturer"])
+                        != change["after"].get("lecturer_id", change["after"]["lecturer"])
+                    ),
                     scheduling_cohorts=[
                         {**dict(cohort), "year_label": year_label(cohort["name"], term),
                          "semester": cohort_semester(cohort["name"], term), "year": cohort_study_year(cohort["name"], term)}

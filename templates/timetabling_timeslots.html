@@ -14,13 +14,13 @@
   <div class="panel-title">
     <div>
       <h1 id="slot-config-title">Timeslots</h1>
-      <p>Choose a range of one-hour slots. Generating replaces the slot list for each checked weekday. Other days stay as they are.</p>
+      <p>Generate one-hour slots for the selected weekdays. The Timetable Coordinator checks affected classes after each change. New slots need lecturer availability before the agents can use them.</p>
     </div>
     {% if selected %}<a href="/timeslots" data-slot-navigation>Cancel</a>{% endif %}
   </div>
 
   <div class="slot-feedback" aria-live="polite">
-    {% if notice %}<p class="success">{{ notice }}</p>{% endif %}
+    {% if notice %}<p class="success">{{ notice }} <a href="/dashboard#scheduling">Review scheduling results</a>.</p>{% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
   </div>
 
@@ -94,8 +94,25 @@
     {% endfor %}
   </div>
 </section>
+<dialog id="timeslot-agent-dialog" class="course-agent-dialog" aria-labelledby="timeslot-dialog-title" data-run-id="{{ scheduling_run_id }}" data-lead="A4" data-first-task="Check which classes need repair">
+  <header class="course-agent-dialog-header agent-a4">
+    {% include "agent_portrait.html" %}
+    <h2 id="timeslot-dialog-title">Timetable Coordinator</h2>
+  </header>
+  <p class="course-agent-progress" data-timeslot-agent-status role="status"></p>
+  <ul class="scheduling-dialog-agents" aria-label="Agent tasks for this run" hidden>
+    {% for agent in agent_overview %}
+    <li class="agent-{{ agent.id | lower }}" data-splash-agent="{{ agent.id }}" data-action-count="{{ agent.action_count }}" data-last-task="{{ agent.last_task }}" hidden>
+      {% include "agent_portrait.html" %}
+      <strong>{{ agent.name }}</strong>
+      <small data-splash-status></small>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="course-agent-track" aria-hidden="true"></div>
+</dialog>
 {% endblock %}
 
 {% block workspace_scripts %}
-<script src="/assets/js/timeslots.js" defer></script>
+<script src="/assets/js/timeslots.js" type="module"></script>
 {% endblock %}

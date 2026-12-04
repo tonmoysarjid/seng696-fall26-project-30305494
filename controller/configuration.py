@@ -18,9 +18,10 @@ def parse_slot_time(value):
 
 
 class ConfigurationController:
-    def __init__(self, database, coordinator):
+    def __init__(self, database, coordinator, agent_directory=None):
         self.database = database
         self.coordinator = coordinator
+        self.agent_directory = agent_directory
 
     async def page(self, request):
         action = request.query.get("mode", "generate")
@@ -103,6 +104,8 @@ class ConfigurationController:
             raise web.HTTPNotFound()
         return {
             "slots_by_day": slots_by_day, "days": DAYS, "action": action, "selected": selected,
+            "agent_overview": self.agent_directory.overview() if self.agent_directory else [],
+            "scheduling_run_id": self.coordinator.workflow["run_id"],
             "weekday": selected["weekday"] if selected else 1,
             "start": selected["start"] if selected else "09:00",
             "end": "10:00", "selected_days": WEEKDAYS,

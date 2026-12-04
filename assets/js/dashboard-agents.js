@@ -1,8 +1,27 @@
-import { updateAgentCard } from "./agent-cards.js";
+import { refreshActivityFeed } from "./dashboard-activity.js";
+import { showRunAgentCards, updateAgentCard } from "./agent-cards.js";
 
 const overview = document.querySelector("#overview");
 const scheduling = document.querySelector("#scheduling");
 const workflowPanel = scheduling?.querySelector("[data-scheduling-flow]");
+const schedulingDialog = document.querySelector("#scheduling-agent-dialog");
+const schedulingDialogStatus = schedulingDialog?.querySelector("[data-scheduling-dialog-status]");
+const schedulingDialogTitle = schedulingDialog?.querySelector("h2");
+const dialogAgents = [...(schedulingDialog?.querySelectorAll("[data-splash-agent]") ?? [])];
+const minimumSchedulingDisplayMs = 3000;
+const schedulingActions = {
+  schedule: ["Running scheduling", "A4", "Check which sessions need scheduling"],
+  save_automation: ["Saving defaults and running scheduling", "A4", "Apply the selected cohort defaults"],
+  redistribute_lecturers: ["Redistributing lecturer load", "A2", "Compare workloads and find lecturers free at existing class times"],
+  seed: ["Loading and scheduling sample courses", "A4", "Check the sample sessions"],
+  close_room: ["Repairing after room closure", "A3", "Record the room closure"],
+  free_room: ["Freeing up room bookings", "A3", "Identify bookings to release"],
+  withdraw: ["Repairing lecturer availability", "A2", "Withdraw the selected time slot"],
+  assign_lecturer: ["Updating a lecturer assignment", "A2", "Check the selected lecturer account"],
+  resolve_cohort: ["Applying the cohort decision", "A4", "Assign the selected cohort and retry"],
+  retry: ["Retrying scheduling", "A4", "Check unresolved sessions again"],
+};
+schedulingDialog?.addEventListener("cancel", (event) => event.preventDefault());
 const workflowTitles = {
   idle: "Waiting for a change",
   applying: "Applying the change",
@@ -13,7 +32,7 @@ const workflowTitles = {
 };
 const dashboardSections = [
   ".workspace-metrics", "#scheduling-metrics", "#scheduling-controls", "#scheduling-repairs",
-  "#scheduling-changes", "#scheduling-decisions", "#unresolved", "#activity",
+  "#scheduling-changes", "#scheduling-decisions", "#unresolved",
 ];
 let polling = false;
 let runningJob = false;
@@ -53,6 +72,11 @@ function updateWorkflow(workflow) {
   }
   workflowPanel.querySelector("[data-flow-idle]").hidden = stage !== "idle";
   workflowPanel.querySelector("#scheduling-changes").hidden = runId !== appliedRun;
+  if (schedulingDialog?.open && schedulingDialog.hasAttribute("data-working") && busy
+    && runId !== schedulingDialog.dataset.previousRun) {
+    const detail = [fields.state, fields.course, fields.progress].filter(Boolean).join(" · ");
+    if (schedulingDialogStatus.textContent !== detail) schedulingDialogStatus.textContent = detail;
+  }
 }
 
 async function refreshAgents() {
@@ -63,9 +87,14 @@ async function refreshAgents() {
     if (!response.ok || response.redirected) return;
     const { agents, workflow } = await response.json();
     const byId = new Map(agents.map((agent) => [agent.id, agent]));
+    void refreshActivityFeed(Math.max(0, ...agents.map((agent) => Number(agent.sequence) || 0)));
     for (const card of document.querySelectorAll("[data-overview-agent], [data-workflow-agent]")) {
       const agent = byId.get(card.dataset.overviewAgent ?? card.dataset.workflowAgent);
       if (agent) updateAgentCard(card, agent);
+    }
+    if (schedulingDialog?.open && schedulingDialog.hasAttribute("data-working")
+      && workflow?.run_id && workflow.run_id !== schedulingDialog.dataset.previousRun) {
+      showRunAgentCards(schedulingDialog, byId);
     }
     updateWorkflow(workflow);
     const finishedRun = completedRun(workflowPanel);
@@ -93,6 +122,8 @@ async function loadDashboard(search) {
 function applyDashboardResult(updated) {
   const changeDetails = document.querySelector("#scheduling-changes details");
   const lecturerLoadsOpen = document.querySelector(".scheduling-lecturer-load details")?.open;
+  const repairChoices = new Map([...document.querySelectorAll("#scheduling-repairs select")]
+    .map((select) => [select.id, select.value]));
   const decisions = new Map(
     [...document.querySelectorAll("#scheduling-decisions select")].map((select) => [
       select.form.elements.session_id.value, select.value,
@@ -116,6 +147,10 @@ function applyDashboardResult(updated) {
   }
   for (const input of document.querySelectorAll("#scheduling-controls input[name=approved_cohorts]")) {
     if (edits.has(input.value)) input.checked = edits.get(input.value);
+  }
+  for (const select of document.querySelectorAll("#scheduling-repairs select")) {
+    const value = repairChoices.get(select.id);
+    if ([...select.options].some((option) => option.value === value)) select.value = value;
   }
   const lecturerLoads = document.querySelector(".scheduling-lecturer-load details");
   if (lecturerLoads && lecturerLoadsOpen) lecturerLoads.open = true;
@@ -227,10 +262,11 @@ document.addEventListener("submit", async (event) => {
   runningJob = true;
   jobVersion += 1;
   const payload = new FormData(form, event.submitter);
+  const action = payload.get("action");
   const submitter = event.submitter;
   const restoreFocus = submitter === document.activeElement;
   submitter?.classList.add("is-submitting");
-  const buttons = [...document.querySelectorAll("[data-agent-job] button[type=submit]")];
+  const buttons = [...document.querySelectorAll("[data-agent-job] button[type=submit]:not([disabled])")];
   buttons.forEach((button) => { button.disabled = true; });
   const status = document.getElementById(form.dataset.statusTarget);
   for (const other of document.querySelectorAll("#scheduling-run-status, #scheduling-repair-status, #scheduling-decision-status")) {
@@ -238,6 +274,30 @@ document.addEventListener("submit", async (event) => {
   }
   status.hidden = false;
   status.textContent = "Scheduling is running.";
+  const progressDialog = schedulingDialog;
+  let minimumDisplay;
+  let dialogPolling;
+  let resultAgents = new Map();
+  if (progressDialog) {
+    progressDialog.dataset.previousRun = workflowPanel.dataset.runId;
+    const [title, lead, firstTask] = schedulingActions[action] ?? schedulingActions.schedule;
+    schedulingDialogTitle.textContent = title;
+    progressDialog.dataset.lead = lead;
+    progressDialog.dataset.firstTask = firstTask;
+    schedulingDialogStatus.textContent = "Requesting a scheduling run.";
+    for (const card of dialogAgents) {
+      const liveCard = scheduling.querySelector(`[data-workflow-agent="${card.dataset.splashAgent}"]`);
+      card.dataset.startCount = liveCard?.dataset.actionCount ?? "0";
+    }
+    showRunAgentCards(progressDialog, new Map());
+    progressDialog.setAttribute("data-working", "");
+    progressDialog.removeAttribute("data-finished");
+    progressDialog.showModal();
+    dialogPolling = window.setInterval(() => {
+      if (!document.hidden) void refreshAgents();
+    }, 250);
+    minimumDisplay = new Promise((resolve) => window.setTimeout(resolve, minimumSchedulingDisplayMs));
+  }
   void refreshAgents();
 
   try {
@@ -250,6 +310,16 @@ document.addEventListener("submit", async (event) => {
 
     const parser = new DOMParser();
     let updated = parser.parseFromString(await response.text(), "text/html");
+    const transfers = Number(updated.querySelector("#scheduling-changes")?.dataset.lecturerTransfers ?? 0);
+    const resultRun = updated.querySelector("[data-scheduling-flow]")?.dataset.runId;
+    if (progressDialog && resultRun && resultRun !== progressDialog.dataset.previousRun) {
+      resultAgents = new Map([...updated.querySelectorAll("[data-workflow-agent]")].map((card) => [
+        card.dataset.workflowAgent, {
+          action_count: card.dataset.actionCount,
+          last_task: card.querySelector("[data-agent-last-task]").textContent.trim(),
+        },
+      ]));
+    }
     const error = updated.querySelector(".workspace-error");
     if (error) {
       status.textContent = error.textContent;
@@ -260,14 +330,30 @@ document.addEventListener("submit", async (event) => {
     if (window.location.search) updated = await loadDashboard(window.location.search);
     applyDashboardResult(updated);
     const unresolved = document.querySelectorAll("[data-unresolved-course]").length;
-    status.textContent = payload.get("action") === "save_automation"
-      ? "Cohort choices saved for automatic runs."
+    status.textContent = action === "save_automation"
+      ? "Cohort defaults saved. Scheduling finished."
       : unresolved
       ? `Scheduling finished. ${unresolved} ${unresolved === 1 ? "session needs" : "sessions need"} review.`
       : "Scheduling finished.";
+    if (action === "redistribute_lecturers") {
+      status.textContent = transfers
+        ? `Reassigned ${transfers} ${transfers === 1 ? "course" : "courses"} to share the workload.`
+        : "No lecturer transfers were published.";
+    }
   } catch {
     status.textContent = "Could not load the scheduling result. Refresh the dashboard to check the timetable.";
   } finally {
+    if (progressDialog) {
+      window.clearInterval(dialogPolling);
+      schedulingDialogStatus.textContent = status.textContent;
+      showRunAgentCards(progressDialog, resultAgents, true);
+      progressDialog.removeAttribute("data-working");
+      progressDialog.setAttribute("data-finished", "");
+      void refreshAgents();
+      await Promise.all([minimumDisplay, new Promise((resolve) => window.setTimeout(resolve, 900))]);
+      progressDialog.close();
+      progressDialog.removeAttribute("data-finished");
+    }
     runningJob = false;
     buttons.forEach((button) => { button.disabled = false; });
     submitter?.classList.remove("is-submitting");

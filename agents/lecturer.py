@@ -13,10 +13,21 @@ class LecturerAgent(ResourceAgent):
             if sender != "course@localhost":
                 return {"error": "UNAUTHORIZED_SENDER"}
             return self.lecturer_options(data["session_id"], data.get("assign_missing", False))
-        if action not in ("withdraw", "set_availability"):
+        if action not in ("withdraw", "set_availability", "validate_assignment", "balance_load"):
             return await super().handle(sender, message_id, action, data)
         if sender != "coordinator@localhost":
             return {"error": "UNAUTHORIZED_SENDER"}
+        if action == "balance_load":
+            return {"transfers": self.balance_load()}
+        if action == "validate_assignment":
+            lecturer = self.database.query(
+                """SELECT l.name FROM lecturers l JOIN users u ON u.id = l.user_id
+                   WHERE l.id = ? AND u.role = 'LECTURER' AND u.active = 1""",
+                (data["lecturer_id"],),
+            )
+            if not lecturer:
+                return {"error": "Choose an active lecturer account."}
+            return {"lecturer": lecturer[0]["name"]}
         with self.database.transaction() as db:
             if action == "withdraw":
                 changed = self.apply_availability(db, data["lecturer_id"], [(data["slot_id"], 0)])
@@ -43,6 +54,64 @@ class LecturerAgent(ResourceAgent):
             if any(slot not in slots for slot, _ in changes):
                 return {"error": "TIME_SLOT_UNAVAILABLE"}
             return {"saved": bool(self.apply_availability(db, lecturer_id, changes))}
+
+    def balance_load(self):
+        with self.database.transaction(write=False) as db:
+            loads = {
+                row["id"]: row["course_count"] for row in db.execute(
+                    """SELECT l.id, count(c.id) AS course_count
+                       FROM lecturers l JOIN users u ON u.id = l.user_id AND u.role = 'LECTURER' AND u.active = 1
+                       LEFT JOIN courses c ON c.lecturer_id = l.id AND c.deleted_at IS NULL
+                       GROUP BY l.id ORDER BY l.id"""
+                )
+            }
+            available = {
+                (row["lecturer_id"], row["slot_id"]) for row in db.execute(
+                    """SELECT a.lecturer_id, a.slot_id FROM lecturer_availability a
+                       JOIN slots s ON s.id = a.slot_id AND s.enabled = 1 WHERE a.allowed = 1"""
+                )
+            }
+            busy = {
+                (row["lecturer_id"], row["slot_id"]) for row in db.execute(
+                    """SELECT lecturer_id, slot_id FROM resource_holds WHERE lecturer_id IS NOT NULL
+                       AND (state IN ('PREPARED', 'COMMITTED')
+                            OR (state = 'HELD' AND julianday(expires_at) > julianday('now')))"""
+                )
+            }
+            courses = [
+                dict(row) for row in db.execute(
+                    """SELECT c.id AS course_id, a.session_id, a.lecturer_id, a.slot_id, a.room_id
+                       FROM assignments a JOIN sessions s ON s.id = a.session_id
+                       JOIN courses c ON c.id = s.course_id AND c.lecturer_id = a.lecturer_id
+                       JOIN slots ts ON ts.id = a.slot_id AND ts.enabled = 1
+                       JOIN rooms r ON r.id = a.room_id AND r.operational = 1 AND r.capacity >= c.enrolment
+                       WHERE a.state = 'PUBLISHED' AND c.deleted_at IS NULL
+                       ORDER BY c.id"""
+                ) if row["lecturer_id"] in loads
+            ]
+        transfers = []
+        while courses:
+            choices = (
+                (loads[lecturer_id] - loads[course["lecturer_id"]], loads[lecturer_id],
+                 course["course_id"], lecturer_id, index)
+                for index, course in enumerate(courses) for lecturer_id in loads
+                if loads[course["lecturer_id"]] - loads[lecturer_id] >= 2
+                and (lecturer_id, course["slot_id"]) in available
+                and (lecturer_id, course["slot_id"]) not in busy
+            )
+            choice = min(choices, default=None)
+            if choice is None:
+                break
+            _, _, _, lecturer_id, index = choice
+            course = courses.pop(index)
+            previous = course["lecturer_id"]
+            slot_id = course["slot_id"]
+            busy.discard((previous, slot_id))
+            busy.add((lecturer_id, slot_id))
+            loads[previous] -= 1
+            loads[lecturer_id] += 1
+            transfers.append({**course, "lecturer_id": lecturer_id})
+        return transfers
 
     def lecturer_options(self, session_id, assign_missing):
         rows = self.database.query(
