@@ -32,9 +32,9 @@ class AuthService:
     def list_users(self, actor_role: str = "SUPERADMIN") -> list[Row]:
         return self.database.query(
             """SELECT id, full_name, email, role, active FROM users
-               WHERE ? = 'SUPERADMIN' OR (? = 'ADMIN' AND role IN (?, ?))
+               WHERE ? IN ('SUPERADMIN', 'ADMIN')
                ORDER BY email""",
-            (actor_role, actor_role, *ADMIN_MANAGED_ROLES),
+            (actor_role,),
         )
 
     def get_user(self, user_id: str) -> Row | None:

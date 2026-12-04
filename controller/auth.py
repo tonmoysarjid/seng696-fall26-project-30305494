@@ -83,8 +83,13 @@ class AuthController:
     async def users_page(self, request):
         if request.query.get("view") == "create":
             return await self.new_user_page(request)
+        actor = request["signed_in_user"]
+        users = await asyncio.to_thread(self.auth.list_users, actor["role"])
         return {
-            "users": await asyncio.to_thread(self.auth.list_users, request["signed_in_user"]["role"]),
+            "users": [
+                {**account, "can_manage": actor["role"] == "SUPERADMIN" or can_reset_password(actor, account)}
+                for account in users
+            ],
             "created": request.query.get("created") == "1",
             "updated": request.query.get("updated") == "1",
         }

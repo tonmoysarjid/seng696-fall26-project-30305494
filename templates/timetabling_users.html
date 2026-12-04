@@ -34,7 +34,13 @@
           <th scope="row">{{ account.email }}</th>
           <td>{{ account.role | title }}</td>
           <td>{{ "Active" if account.active else "Inactive" }}</td>
-          <td><a class="workspace-user-edit" href="/users/{{ account.id }}/edit" aria-label="Edit {{ account.email }}">Edit</a></td>
+          <td>
+            {% if account.can_manage %}
+            <a class="workspace-user-edit" href="/users/{{ account.id }}/edit" aria-label="Edit {{ account.email }}">Edit</a>
+            {% else %}
+            —
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
