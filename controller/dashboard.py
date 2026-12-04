@@ -120,10 +120,14 @@ class DashboardController:
     def context(self, request, error=None):
         user = request["signed_in_user"]
         manager = user["role"] in MANAGERS
+        personal_timetable = user["role"] == "LECTURER"
         workflow = dict(self.coordinator.workflow) if manager else {}
         context = self.timetable.dashboard(
-            request.query.get("cohort", ""), manager, request.query.get("lecturer", ""),
+            "" if personal_timetable else request.query.get("cohort", ""),
+            manager,
+            "" if personal_timetable else request.query.get("lecturer", ""),
             epoch_id=workflow.get("epoch_id"),
+            lecturer_email=user["email"] if personal_timetable else None,
         )
         if manager:
             context["workflow"] = workflow
@@ -139,7 +143,7 @@ class DashboardController:
                 for reason in dict.fromkeys(course["reasons"])
             ]
         return {
-            **context, "user": user, "manager": manager, "error": error,
+            **context, "user": user, "manager": manager, "personal_timetable": personal_timetable, "error": error,
             "agent_names": self.agent_directory.names,
             "agent_overview": self.agent_directory.overview(manager),
         }

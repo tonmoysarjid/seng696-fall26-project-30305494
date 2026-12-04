@@ -3,6 +3,7 @@
 {% set workspace_page = "lecturer-availability" if managed else "availability" %}
 {% set workspace_title = "Lecturer availability" if managed else "My availability" %}
 {% set workspace_target = "lecturer-availability" %}
+{% set show_agent_dialog = (editing and slots_by_day) or can_clear %}
 
 {% block title %}{{ workspace_title }}{% endblock %}
 {% block workspace_content %}
@@ -68,10 +69,33 @@
   <p class="success" role="status">{{ notice }}{% if managed and availability_saved %} <a href="/dashboard#scheduling">Review the scheduling result</a>.{% endif %}</p>
   {% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if availability_changes is defined and availability_changes is not none %}
+  <section class="availability-run-result" aria-labelledby="availability-run-heading">
+    <header class="scheduling-section-heading">
+      <h2 id="availability-run-heading">Timetable changes</h2>
+      <a href="{{ timetable_url }}">View timetable</a>
+    </header>
+    {% if availability_changes %}
+    <ul class="availability-change-list">
+      {% for change in availability_changes %}
+      <li>
+        <strong>{{ change.course }}</strong>
+        <dl>
+          {% if change.before %}<div><dt>Previous booking</dt><dd>{{ change.before.day }} {{ change.before.time }} · {{ change.before.room }}</dd></div>{% endif %}
+          <div><dt>Coordinator’s result</dt><dd>{% if change.after %}{{ change.after.day }} {{ change.after.time }} · {{ change.after.room }}{% else %}No replacement has been published.{% endif %}</dd></div>
+        </dl>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>The Coordinator checked the timetable. No bookings changed for this lecturer.</p>
+    {% endif %}
+  </section>
+  {% endif %}
   {% if managed and not lecturer.active %}<p>This lecturer account is inactive.</p>{% endif %}
   {% if editing and slots_by_day %}
   <p id="availability-help">Select the lecturer’s weekly teaching slots. If you clear a slot with a scheduled class, the agents will try to move it.</p>
-  <form class="availability-form" method="post" action="{{ availability_url }}" aria-describedby="availability-help">
+  <form class="availability-form" method="post" action="{{ availability_url }}" aria-describedby="availability-help" data-availability-agent-job>
     <div class="availability-week">
       {% for day, slots in slots_by_day.items() %}
       <fieldset class="availability-day">
@@ -97,7 +121,7 @@
     <li class="is-booked">{{ booked_count }} booked</li>
     <li>{{ unavailable_count }} unavailable</li>
   </ul>
-  {% if managed and lecturer.active %}<p><a href="{{ timetable_url }}">View this lecturer’s published timetable</a></p>{% endif %}
+  {% if lecturer.active %}<p><a href="{{ timetable_url }}">{{ "View this lecturer’s published timetable" if managed else "View my timetable" }}</a></p>{% endif %}
   <div class="availability-week">
     {% for day, slots in slots_by_day.items() %}
     <section class="availability-day">
@@ -114,9 +138,66 @@
     </section>
     {% endfor %}
   </div>
+  {% if can_clear %}
+  <details class="availability-release">
+    <summary>Free up one slot</summary>
+    <p>Mark one weekly slot unavailable. If a class is booked there, the agents try to move it to another slot you’ve marked available.</p>
+    <form method="post" action="{{ availability_url }}" data-availability-agent-job class="availability-release-form">
+      <input type="hidden" name="action" value="release">
+      <div>
+        <label for="release-slot">Weekly slot</label>
+        <select id="release-slot" name="slot_id" required>
+          <option value="">Choose a slot</option>
+          {% for day, slots in slots_by_day.items() %}
+          {% for slot in slots if slot.allowed %}
+          <option value="{{ slot.id }}">{{ day }} {{ slot.start }}–{{ slot.end }}{% if slot.has_class %} · Class booked{% endif %}</option>
+          {% endfor %}
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit">Free up slot</button>
+    </form>
+  </details>
+  <details class="availability-clear">
+    <summary>Clear my weekly availability</summary>
+    <p>The Lecturer Agent will mark all your weekly slots unavailable. The Coordinator will check affected classes, which may be removed from your published timetable.</p>
+    <form method="post" action="{{ availability_url }}" data-availability-agent-job>
+      <input type="hidden" name="action" value="clear">
+      <button class="slot-delete-button" type="submit">Confirm clear availability</button>
+    </form>
+  </details>
+  {% endif %}
   {% else %}
   <p>No time slots are available to configure yet.</p>
   {% endif %}
   {% endif %}
 </section>
+{% if show_agent_dialog %}
+  <dialog id="availability-agent-dialog" class="course-agent-dialog" aria-labelledby="availability-agent-title">
+    <header class="course-agent-dialog-header agent-a2">
+      {% include "agent_portrait.html" %}
+      <h2 id="availability-agent-title">Lecturer Agent</h2>
+    </header>
+    <p class="course-agent-progress" role="status"></p>
+    <ul class="agent-role-cards" aria-label="Agents that can help reschedule classes">
+      {% for agent, name, task in [
+        ('a4', 'Timetable Coordinator', 'Checks affected bookings'),
+        ('a1', 'Course Agent', 'Ranks new times if a class needs to move'),
+        ('a3', 'Room Agent', 'Checks rooms for a replacement booking'),
+      ] %}
+      <li class="agent-{{ agent }}">
+        {% include "agent_portrait.html" %}
+        <strong>{{ name }}</strong>
+        <small>{{ task }}</small>
+      </li>
+      {% endfor %}
+    </ul>
+    <div class="course-agent-track" aria-hidden="true"></div>
+    <button type="button" data-close-availability hidden>Close</button>
+  </dialog>
+{% endif %}
+{% endblock %}
+
+{% block workspace_scripts %}
+{% if show_agent_dialog %}<script src="/assets/js/availability.js" defer></script>{% endif %}
 {% endblock %}

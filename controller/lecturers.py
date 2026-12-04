@@ -54,8 +54,11 @@ class LecturersController:
         query = {"id": lecturer["id"]} if managed else {}
         slots_by_day = self.lecturers.availability(lecturer["id"])
         slots = [slot for day in slots_by_day.values() for slot in day]
+        saved = request.query.get("saved")
+        run_id = request.query.get("run")
         return {
             "slots_by_day": slots_by_day,
+            "can_clear": not managed and any(slot["allowed"] for slot in slots),
             "free_count": sum(1 for slot in slots if lecturer["active"] and slot["allowed"] and not slot["has_class"]),
             "booked_count": sum(slot["has_class"] for slot in slots),
             "unavailable_count": sum(
@@ -65,14 +68,20 @@ class LecturersController:
             "lecturer": lecturer,
             "availability_url": f"{path}?{urlencode(query)}" if query else path,
             "edit_url": f"{path}?{urlencode({**query, 'view': 'edit'})}",
-            "timetable_url": f"/dashboard?{urlencode({'lecturer': lecturer['id']})}#timetable",
+            "timetable_url": f"/dashboard?{urlencode({'lecturer': lecturer['id']})}#timetable" if managed else "/dashboard#timetable",
             "editing": lecturer["active"] and (request.query.get("view") == "edit" or bool(error)),
             "error": error,
-            "availability_saved": request.query.get("saved") == "1",
+            "availability_saved": saved == "1",
+            "availability_changes": (
+                self.lecturers.availability_changes(lecturer["id"], run_id)
+                if not error and saved in {"1", "released", "cleared"} and run_id else None
+            ),
             "notice": {
                 "1": "Availability saved. The agents checked the timetable for changes.",
+                "cleared": "The Lecturer Agent cleared your weekly availability. The Coordinator checked affected classes.",
+                "released": "The Lecturer Agent marked the slot unavailable. The Coordinator checked any class booked there.",
                 "unchanged": "There were no availability changes to save.",
-            }.get(request.query.get("saved")),
+            }.get(saved),
         }
 
     async def save_availability(self, request):
@@ -88,13 +97,21 @@ class LecturersController:
         if not lecturer["active"]:
             raise web.HTTPForbidden()
         form = await request.post()
+        clear = form.get("action") == "clear"
+        release = form.get("action") == "release"
+        if (clear or release) and managed:
+            raise web.HTTPForbidden()
         before = form.getall("was_available", [])
         after = form.getall("available", [])
+        if release:
+            before, after = [form.get("slot_id")], []
         if any(not isinstance(slot, str) or not slot for slot in (*before, *after)):
             raise web.HTTPBadRequest()
+        change = {"clear": True} if clear else {"before": before, "after": after}
+        trigger = "Lecturer availability cleared" if clear else "Lecturer slot released" if release else "Lecturer availability updated"
         error = await self.coordinator.auto_schedule(
-            f"{lecturer['name']} availability updated" if managed else "Lecturer availability updated",
-            availability={"lecturer_id": lecturer["id"], "before": before, "after": after}
+            f"{lecturer['name']} availability updated" if managed else trigger,
+            availability={"lecturer_id": lecturer["id"], **change},
         )
         if error and error != "AVAILABILITY_UNCHANGED":
             message = {
@@ -102,7 +119,9 @@ class LecturersController:
                 "TIME_SLOT_UNAVAILABLE": "One or more time slots changed. Review the list and try again.",
             }.get(error, "Availability could not be saved. Try again.")
             return self.availability_context(request, lecturer, managed=managed, error=message)
-        saved = "unchanged" if error else "1"
-        if managed:
-            return web.HTTPSeeOther(f"/lecturers/availability?{urlencode({'id': lecturer['id'], 'saved': saved})}")
-        return web.HTTPSeeOther(f"/availability?saved={saved}")
+        saved = "unchanged" if error else "cleared" if clear else "released" if release else "1"
+        query = {"id": lecturer["id"], "saved": saved} if managed else {"saved": saved}
+        if not error and self.coordinator.workflow["epoch_id"] is not None:
+            query["run"] = self.coordinator.workflow["epoch_id"]
+        path = "/lecturers/availability" if managed else "/availability"
+        return web.HTTPSeeOther(f"{path}?{urlencode(query)}")

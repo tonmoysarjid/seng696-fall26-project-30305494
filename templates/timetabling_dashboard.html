@@ -9,6 +9,8 @@
   <a class="workspace-primary-link dashboard-scheduling-link" href="#scheduling">
     Review scheduling results and decisions <span aria-hidden="true">→</span>
   </a>
+  {% elif personal_timetable %}
+  <p><a href="#timetable">View my teaching timetable</a></p>
   {% else %}
   <p>Browse published classes by cohort.</p>
   {% endif %}
@@ -19,8 +21,10 @@
     <dt>Current term{% if manager %} · <a href="/cohorts#current-term" aria-label="Change current term">Change</a>{% endif %}</dt>
     <dd>{{ academic_term }}</dd>
   </div>
-  <div><dt>{{ "Matching published classes" if cohort_id or lecturer_id else "Published classes" }}</dt><dd>{{ timetable | length }}</dd></div>
+  <div><dt>{{ "My published classes" if personal_timetable else "Matching published classes" if cohort_id or lecturer_id else "Published classes" }}</dt><dd>{{ timetable | length }}</dd></div>
+  {% if not personal_timetable %}
   <div><dt>Cohorts</dt><dd>{{ cohorts | length }}</dd></div>
+  {% endif %}
   {% if manager %}
   <div><dt>Unresolved courses</dt><dd>{{ unresolved | length }}</dd></div>
   <div><dt>Latest publication</dt><dd>{{ publication or "—" }}</dd></div>

@@ -40,6 +40,13 @@ class LecturerAgent(ResourceAgent):
             if lecturer is None:
                 return {"error": "LECTURER_ACCOUNT_UNAVAILABLE"}
             lecturer_id = lecturer["id"]
+            if data.get("clear"):
+                slots = db.execute(
+                    """SELECT a.slot_id FROM lecturer_availability a JOIN slots s ON s.id = a.slot_id
+                       WHERE a.lecturer_id = ? AND a.allowed = 1 AND s.enabled = 1""",
+                    (lecturer_id,),
+                ).fetchall()
+                return {"saved": bool(self.apply_availability(db, lecturer_id, [(row["slot_id"], 0) for row in slots]))}
             slots = {
                 row["slot_id"] for row in db.execute(
                     """SELECT a.slot_id FROM lecturer_availability a JOIN slots s ON s.id = a.slot_id

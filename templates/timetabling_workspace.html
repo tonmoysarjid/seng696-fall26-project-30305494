@@ -15,7 +15,7 @@
   <a class="workspace-brand" href="/dashboard">University Timetabling</a>
   <nav class="workspace-nav" aria-label="Dashboard">
     <a href="{{ '/dashboard' if workspace_page else '' }}#overview"{% if not workspace_page %} data-panel-link{% endif %}>Overview</a>
-    <a href="{{ '/dashboard' if workspace_page else '' }}#timetable"{% if not workspace_page %} data-panel-link{% endif %}>Published timetable</a>
+    <a href="{{ '/dashboard' if workspace_page else '' }}#timetable"{% if not workspace_page %} data-panel-link{% endif %}>{{ "My timetable" if workspace_user.role == "LECTURER" else "Published timetable" }}</a>
     {% if workspace_user.role == "LECTURER" %}
     <a href="/availability"{% if workspace_page == "availability" %} aria-current="page"{% endif %}>My availability</a>
     {% endif %}

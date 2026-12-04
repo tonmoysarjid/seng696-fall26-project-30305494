@@ -367,6 +367,8 @@
   text-decoration: none;
 }
 .workspace-primary-link:hover { background: #105749; }
+.lecturer-manage-link { border: 1px solid #8abaaf; background: #fff; color: #17564d; }
+.lecturer-manage-link:hover { background: #e2f2ed; color: #10463d; }
 .dashboard-overview-heading {
   display: flex;
   flex-wrap: wrap;
@@ -439,6 +441,22 @@
 .availability-totals li { padding: .25rem .6rem; border-radius: .4rem; background: #edf2f5; font-size: .875rem; }
 .availability-totals .is-available { background: #e2f2ed; color: #17564d; }
 .availability-totals .is-booked { background: #edf4fb; color: #244b6c; }
+.availability-clear, .availability-release { padding: .7rem .85rem; border: 1px solid #e1c6c6; border-radius: .6rem; background: #fff8f7; }
+.availability-release { margin-bottom: .6rem; border-color: #bdd8d1; background: #f3f9f6; }
+.availability-release summary { color: #17564d; font-weight: 650; cursor: pointer; }
+.availability-clear summary { color: #8b2828; font-weight: 650; cursor: pointer; }
+.availability-clear p, .availability-release p { margin: .5rem 0 .7rem; color: #405466; }
+.availability-release-form { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; }
+.availability-release-form select { margin: 0; }
+.availability-run-result { margin: 1rem 0; padding: .85rem; border: 1px solid #bdd8d1; border-radius: .65rem; background: #f3f9f6; }
+.availability-run-result h2 { margin: 0; font-size: 1.1rem; }
+.availability-run-result p { margin: 0; }
+.availability-change-list { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.availability-change-list li { padding: .65rem .75rem; border-radius: .5rem; background: #fff; }
+.availability-change-list dl { display: flex; flex-wrap: wrap; gap: .35rem 1.25rem; margin: .3rem 0 0; }
+.availability-change-list dt { color: #405466; font-size: .8rem; }
+.availability-change-list dd { margin: 0; font-size: .9rem; }
+#availability-agent-dialog button[hidden] { display: none; }
 .availability-week {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
@@ -912,7 +930,7 @@
 .course-agent-dialog-header .agent-portrait { flex: 0 0 5.5rem; height: 4.75rem; }
 .course-agent-dialog-header .agent-robot { transform: scale(.76); }
 .course-agent-progress { color: #405466; }
-.course-delete-agents {
+.agent-role-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .5rem;
@@ -920,10 +938,11 @@
   padding: 0;
   list-style: none;
 }
-.course-delete-agents .agent-portrait { height: 4.4rem; margin-bottom: .4rem; }
-.course-delete-agents .agent-robot { transform: scale(.68); }
-.course-delete-agents strong, .course-delete-agents small { display: block; font-size: .8rem; }
-.course-delete-agents small { margin-top: .15rem; color: #405466; }
+.agent-role-cards li { overflow-wrap: anywhere; }
+.agent-role-cards .agent-portrait { height: 4.4rem; margin-bottom: .4rem; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.agent-role-cards .agent-robot { transform: scale(.68); }
+.agent-role-cards strong, .agent-role-cards small { display: block; font-size: .8rem; }
+.agent-role-cards small { margin-top: .15rem; color: #405466; }
 .scheduling-dialog-agents {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));

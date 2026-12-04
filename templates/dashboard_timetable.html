@@ -1,14 +1,15 @@
 <section id="timetable" data-dashboard-panel tabindex="-1" class="dashboard-panel" aria-labelledby="timetable-heading">
   <div class="panel-title">
     <div>
-      <h2 id="timetable-heading">Published timetable</h2>
+      <h2 id="timetable-heading">{{ "My timetable" if personal_timetable else "Published timetable" }}</h2>
+      {% if personal_timetable %}<a href="/availability">Manage my availability</a>{% endif %}
     </div>
     <div class="timetable-view-switch" aria-label="Timetable view" hidden>
       <button type="button" data-timetable-view="week" aria-pressed="true">Week</button>
       <button type="button" data-timetable-view="list" aria-pressed="false">List</button>
     </div>
   </div>
-  {% if cohorts or timetable_lecturers %}
+  {% if not personal_timetable and (cohorts or timetable_lecturers) %}
   <form class="cohort-filter timetable-filters" method="get" action="/dashboard#timetable" data-timetable-filter>
     {% if cohorts %}
     <div class="timetable-filter-field">
@@ -81,7 +82,7 @@
     </table>
   </div>
   {% else %}
-  <p class="timetable-empty">{% if cohort_id or lecturer_id %}No published classes match these filters. Try a different cohort or lecturer.{% else %}No published classes yet.{% endif %}</p>
+  <p class="timetable-empty">{% if personal_timetable %}You have no published classes yet.{% elif cohort_id or lecturer_id %}No published classes match these filters. Try a different cohort or lecturer.{% else %}No published classes yet.{% endif %}</p>
   {% endif %}
   </div>
 </section>

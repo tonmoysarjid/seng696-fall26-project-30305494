@@ -96,7 +96,7 @@ class TimetableService:
             db.execute("INSERT INTO course_equipment VALUES ('C4', 'computers')")
         return None
 
-    def dashboard(self, cohort_id, manager, lecturer_id="", *, epoch_id=None):
+    def dashboard(self, cohort_id, manager, lecturer_id="", *, epoch_id=None, lecturer_email=None):
         with self.database.transaction(write=False) as db:
             term = current_term(db)
             timetable = db.execute(
@@ -115,8 +115,9 @@ class TimetableService:
                      AND (? = '' OR a.cohort_id = ?)
                      AND la.allowed = 1
                      AND (? = '' OR l.id = ?)
+                     AND (? IS NULL OR u.email = ?)
                    ORDER BY s.weekday, s.start_minute, r.name""",
-                (cohort_id, cohort_id, lecturer_id, lecturer_id),
+                (cohort_id, cohort_id, lecturer_id, lecturer_id, lecturer_email, lecturer_email),
             ).fetchall()
             context = {
                 "academic_term": term,

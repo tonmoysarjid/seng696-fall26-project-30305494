@@ -1,3 +1,4 @@
+import json
 from collections import defaultdict
 
 from services.time_slots import DAYS, format_slot_time
@@ -58,6 +59,27 @@ class LecturerService:
                 "SELECT id, weekday, start_minute, end_minute FROM slots WHERE enabled = 1 ORDER BY weekday, start_minute"
             )
         ]
+
+    def availability_changes(self, lecturer_id, epoch_id):
+        rows = self.database.query(
+            "SELECT timetable_changes FROM scheduling_epochs WHERE id = ? AND completed = 1", (epoch_id,),
+        )
+        if not rows or rows[0]["timetable_changes"] is None:
+            return None
+        changes = []
+        for change in json.loads(rows[0]["timetable_changes"]):
+            own = {
+                side: placement for side in ("before", "after")
+                if (placement := change[side]) and placement.get("lecturer_id") == lecturer_id
+            }
+            if own:
+                for placement in own.values():
+                    placement["day"] = DAYS[placement["weekday"] - 1]
+                    start = format_slot_time(placement["start_minute"])
+                    end = format_slot_time(placement["end_minute"])
+                    placement["time"] = f"{start}–{end}"
+                changes.append({"course": next(iter(own.values()))["course"], **own})
+        return changes
 
     def lecturer(self, *, lecturer_id=None, email=None):
         rows = self.database.query(
