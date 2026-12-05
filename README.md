@@ -1,6 +1,40 @@
 # University Timetabling
 
-This SENG 696 project builds and repairs a university timetable. Each class needs a lecturer, a student cohort, a room with enough seats and the required equipment, and a weekly time slot. Four agents work together to find suitable bookings. When they cannot place a class, the dashboard explains what needs attention.
+University Timetabling is a SENG 696 project by Md. Sarjid Obedy. Four cooperating agents build and repair a weekly timetable using lecturer availability, cohort schedules, and room capacity and equipment. The dashboard shows published bookings, unresolved classes, and the agents’ activity.
+
+[Install and run](#install-and-run) · [Try the demo](#try-the-application) · [See the app](#application-tour) · [Explore the design](#how-gaia-shaped-the-project)
+
+![University Timetabling home page showing the four scheduling agents](docs/screenshots/home.webp)
+
+## What you can do
+
+| Task | Where to start |
+| --- | --- |
+| Configure courses, cohorts, rooms, and weekly slots | **Courses**, **Cohorts**, **Rooms**, and **Time slots** |
+| Set teaching availability | **Lecturer availability** or **My availability** |
+| Run the agents and review changes | **Scheduling → Latest scheduling run** |
+| View the weekly schedule | **Published timetable** |
+| Respond to a room closure or lecturer change | **Timetable repairs** |
+
+## Application tour
+
+<details open>
+<summary>Published timetable</summary>
+
+The weekly view shows confirmed classes. Use the cohort and lecturer filters to narrow the timetable, or switch to **List**.
+
+![Weekly timetable with the sample courses published after a scheduling run](docs/screenshots/timetable.webp)
+
+</details>
+
+<details>
+<summary>Review a room closure</summary>
+
+The agents retry affected bookings after a room closes. If a replacement cannot meet the course requirements, the dashboard shows the reason under **Unresolved courses**.
+
+![Unresolved courses view showing Distributed Systems after Room 303 closes](docs/screenshots/repair.webp)
+
+</details>
 
 ## How GAIA shaped the project
 
@@ -21,10 +55,18 @@ For the full role descriptions and interaction diagrams, see the [GAIA analysis 
 
 The four Python agents use SPADE to exchange messages over the application’s embedded XMPP server. The [messaging code](agents/messaging.py) uses the ontology tag `timetabling.v1` to identify timetabling messages. A request’s JSON body carries the action and its data.
 
-1. The Coordinator asks the Course Agent to rank placements for a session.
-2. The Course Agent requests options from the Lecturer and Room agents in parallel and ranks compatible combinations.
-3. For a proposed placement, the Lecturer and Room agents place temporary holds and the Coordinator checks for cohort conflicts.
-4. The Coordinator publishes confirmed bookings. If the agents cannot place a session, the dashboard lists it under **Unresolved courses** with a reason.
+```mermaid
+flowchart LR
+    A["Coordinator requests a placement"] --> B["Course Agent gathers and ranks options"]
+    B --> C["Lecturer and Room agents place holds"]
+    C --> D{"Reservations confirmed and cohort free?"}
+    D -->|Yes| E["Coordinator publishes the booking"]
+    D -->|No| F{"Another option to try?"}
+    F -->|Yes| C
+    F -->|No| G["Dashboard shows the unresolved reason"]
+```
+
+The Course Agent requests lecturer and room options in parallel. The Coordinator checks the cohort schedule before publishing any proposed booking.
 
 ## Install and run
 
@@ -93,3 +135,7 @@ Open [http://127.0.0.1:10000](http://127.0.0.1:10000) in a browser and sign in a
 - [`agents/`](agents/) contains the four agents and their scheduling work.
 - [`controller/`](controller/), [`templates/`](templates/), and [`assets/`](assets/) provide the dashboard and its interactions.
 - [`services/`](services/) and [`databases/`](databases/) manage the timetable data.
+
+## Project scope
+
+The application schedules classes by cohort. Individual student enrolment, personal student timetables, and exam scheduling are outside the current scope. Future work could add student accounts, integrate with university calendars, and extend scheduling to exams or multiple campuses.
